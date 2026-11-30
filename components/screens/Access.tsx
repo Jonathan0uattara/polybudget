@@ -2,9 +2,10 @@
 import React, { useState } from "react";
 import styled from "styled-components";
 import { motion } from "framer-motion";
-import { KeyRound, Lock, Mail, MailCheck } from "lucide-react";
+import { Coins, KeyRound, Lock, Mail, MailCheck } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { PillButton, Segmented } from "../ui";
+import { CURRENCIES } from "@/lib/format";
 
 /* ---------- Mise en page commune aux écrans d’accès ---------- */
 const Wrap = styled.div`
@@ -31,6 +32,7 @@ function BrandMark() {
 const Field = styled.label`
   position:relative; display:block; margin-top:10px;
   svg{ position:absolute; left:16px; top:50%; transform:translateY(-50%); color:var(--pb-muted); pointer-events:none; }
+  select{ width:100%; height:52px; border:0; border-radius:var(--pb-pill); background:var(--pb-bg); color:var(--pb-ink); padding:0 18px 0 46px; font-size:16px; appearance:none; }
   input{ width:100%; height:52px; border:0; border-radius:var(--pb-pill); background:var(--pb-bg); color:var(--pb-ink);
          padding:0 18px 0 46px; font-size:16px; }
   input::placeholder{ color:var(--pb-muted); }
@@ -51,6 +53,8 @@ export function Login() {
   const { signIn, signInEmail, signUpEmail, resetPassword, authError, setAuthError, authBusy } = useStore();
   const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState(""); const [pw, setPw] = useState(""); const [code, setCode] = useState("");
+  const [cur, setCur] = useState(() => { try { return localStorage.getItem("pb-currency") || "EUR"; } catch { return "EUR"; } });
+  const pickCur = (v: string) => { setCur(v); try { localStorage.setItem("pb-currency", v); } catch {} };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,7 +66,7 @@ export function Login() {
       <div className="center">
         <BrandMark />
         <h1>Ton argent,<br />enfin clair.</h1>
-        <p className="lead">{mode === "in" ? "Connecte-toi pour retrouver tes dépenses, tes budgets et tes objectifs." : "PolyBudget est en test privé : il te faut un code d’invitation pour créer ton compte."}</p>
+        <p className="lead">{mode === "in" ? "Connecte-toi pour retrouver tes dépenses, tes budgets et ta wishlist." : "PolyBudget est en test privé : il te faut un code d’invitation pour créer ton compte."}</p>
 
         <Segmented id="authmode" value={mode} onChange={(v) => { setMode(v); setAuthError(""); }} options={[["in", "Se connecter"], ["up", "Créer un compte"]]} />
 
@@ -70,6 +74,13 @@ export function Login() {
           <Field><Mail size={18} /><input type="email" autoComplete="email" placeholder="Adresse e-mail" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
           <Field><Lock size={18} /><input type="password" autoComplete={mode === "in" ? "current-password" : "new-password"} placeholder={mode === "in" ? "Mot de passe" : "Mot de passe (8 caractères min.)"} value={pw} onChange={(e) => setPw(e.target.value)} required minLength={mode === "up" ? 8 : undefined} /></Field>
           {mode === "up" && <Field><KeyRound size={18} /><input autoCapitalize="characters" autoComplete="off" placeholder="Code d’invitation" value={code} onChange={(e) => setCode(e.target.value)} required /></Field>}
+          {mode === "up" && (
+            <Field><Coins size={18} />
+              <select aria-label="Devise" value={cur} onChange={(e) => pickCur(e.target.value)}>
+                {CURRENCIES.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.id})</option>)}
+              </select>
+            </Field>
+          )}
           <div style={{ marginTop: 14 }}>
             <PillButton type="submit" $variant="accent" $block $size="lg" disabled={authBusy}>
               {authBusy ? "Un instant…" : mode === "in" ? "Se connecter" : "Créer mon compte"}

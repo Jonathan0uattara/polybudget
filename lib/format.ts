@@ -3,7 +3,7 @@ export interface Category { id: string; name: string; icon: string; h: number; t
 export interface Tx { id: string; type: TxType; amount: number; cat: string; date: string; note?: string; createdAt?: number }
 export interface Profile {
   firstName: string; lastName: string; birthDate: string; city: string;
-  status: "etudiant" | "alternant" | "salarie" | "autre" | ""; org: string; currency: "EUR";
+  status: "etudiant" | "alternant" | "salarie" | "autre" | ""; org: string; currency: string;
 }
 export const emptyProfile = (): Profile => ({ firstName: "", lastName: "", birthDate: "", city: "", status: "", org: "", currency: "EUR" });
 export const STATUS_LABELS: Record<string, string> = { etudiant: "Étudiant·e", alternant: "Alternant·e", salarie: "Salarié·e", autre: "Autre" };
@@ -82,10 +82,28 @@ export const defaultSettings = (): Settings => ({
   profile: emptyProfile(), name: "", theme: "auto", categories: DEFAULT_CATS, budgets: {}, monthlyBudget: 0, savingsGoal: 0, v: 2,
 });
 
-const eur = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
-const eur0 = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
-export const money = (c: number) => eur.format((c || 0) / 100);
-export const moneyShort = (c: number) => eur0.format(Math.round((c || 0) / 100));
+/* ---------- Devise ---------- */
+export const CURRENCIES = [
+  { id: "EUR", name: "Euro" }, { id: "USD", name: "Dollar américain" }, { id: "GBP", name: "Livre sterling" },
+  { id: "CHF", name: "Franc suisse" }, { id: "CAD", name: "Dollar canadien" }, { id: "XOF", name: "Franc CFA (BCEAO)" },
+  { id: "XAF", name: "Franc CFA (BEAC)" }, { id: "MAD", name: "Dirham marocain" },
+];
+let CUR = "EUR";
+let fmt = new Intl.NumberFormat("fr-FR", { style: "currency", currency: CUR });
+let fmt0 = new Intl.NumberFormat("fr-FR", { style: "currency", currency: CUR, maximumFractionDigits: 0 });
+/** Change la devise d’affichage (les montants restent stockés en centièmes). */
+export function setCurrency(c?: string) {
+  const next = CURRENCIES.some((x) => x.id === c) ? (c as string) : "EUR";
+  if (next === CUR) return;
+  CUR = next;
+  fmt = new Intl.NumberFormat("fr-FR", { style: "currency", currency: CUR });
+  fmt0 = new Intl.NumberFormat("fr-FR", { style: "currency", currency: CUR, maximumFractionDigits: 0 });
+}
+export const currency = () => CUR;
+export const curSymbol = () => fmt.formatToParts(0).find((x) => x.type === "currency")?.value || CUR;
+export const curDecimals = () => fmt.resolvedOptions().maximumFractionDigits;
+export const money = (c: number) => fmt.format((c || 0) / 100);
+export const moneyShort = (c: number) => fmt0.format(Math.round((c || 0) / 100));
 export const pad = (n: number) => String(n).padStart(2, "0");
 export const isoOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const todayISO = () => isoOf(new Date());

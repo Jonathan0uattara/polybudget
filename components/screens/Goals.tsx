@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { Camera, ExternalLink, Pencil, Plus, Trash2, Trophy } from "lucide-react";
 import { useStore } from "@/lib/store";
 import {
-  GOAL_CATS, Goal, PERIOD_LABEL, Period, centsToInput, goalCat, goalEta, goalLeft, goalSaved, goalScale, money,
+  GOAL_CATS, Goal, curSymbol, PERIOD_LABEL, Period, centsToInput, goalCat, goalEta, goalLeft, goalSaved, goalScale, money,
   parseAmount, safeUrl, shortDate,
 } from "@/lib/format";
 import { compressImage } from "@/lib/image";
@@ -89,14 +89,14 @@ export function GoalsView() {
 
   return (
     <>
-      {goalsBlocked && <Notice>Les objectifs ne sont pas encore autorisés par les règles de ta base. Publie les nouvelles règles Firestore fournies avec cette version.</Notice>}
+      {goalsBlocked && <Notice>La wishlist n’est pas encore autorisée par les règles de ta base. Publie les nouvelles règles Firestore fournies avec cette version.</Notice>}
       <Totals>
         <div><div className="l">Déjà mis de côté</div><div className="v">{money(saved)}</div></div>
         <div><div className="l">Reste à financer</div><div className="v">{money(left)}</div></div>
       </Totals>
 
       <div style={{ marginTop: 14 }}>
-        <PillButton $variant="primary" $block onClick={() => setForm({})}><Plus size={18} />Nouvel objectif</PillButton>
+        <PillButton $variant="primary" $block onClick={() => setForm({})}><Plus size={18} />Ajouter à la wishlist</PillButton>
       </div>
 
       {goals.length > 1 && (
@@ -129,8 +129,8 @@ export function GoalsView() {
         );
       }) : (
         <Card style={{ marginTop: 14 }}><Empty>
-          <b>{goals.length ? "Aucun objectif dans cette catégorie" : "Aucun objectif pour l’instant"}</b>
-          {goals.length ? "Change de filtre pour voir les autres." : "Ajoute ce que tu veux t’offrir ou financer, puis verse un peu à ton rythme."}
+          <b>{goals.length ? "Rien dans cette catégorie" : "Ta wishlist est vide"}</b>
+          {goals.length ? "Change de filtre pour voir le reste." : "Ajoute ce que tu veux t’offrir ou financer, puis mets de côté à ton rythme."}
         </Empty></Card>
       )}
 
@@ -183,7 +183,7 @@ function GoalForm({ state, onClose: closeForm }: { state: null | { goal?: Goal; 
   };
   const submit = () => {
     const cents = parseAmount(price); const r = parseAmount(rAmount || "0");
-    if (!name.trim()) { notify("Donne un nom à ton objectif."); return; }
+    if (!name.trim()) { notify("Donne un nom à cet article."); return; }
     if (!(cents > 0)) { notify("Indique le prix à atteindre."); return; }
     if (link.trim() && !safeUrl(link)) { notify("Le lien doit commencer par https://"); return; }
     saveGoal({
@@ -194,7 +194,7 @@ function GoalForm({ state, onClose: closeForm }: { state: null | { goal?: Goal; 
   };
 
   return (
-    <Sheet open={!!state} onClose={onClose} title={editing ? "Modifier l’objectif" : "Nouvel objectif"}>
+    <Sheet open={!!state} onClose={onClose} title={editing ? "Modifier l’article" : "Ajouter à la wishlist"}>
       <Stack>
         <PhotoPick type="button" onClick={() => fileRef.current?.click()} aria-label="Choisir une photo">
           {photo && <img src={photo} alt="" />}
@@ -203,7 +203,7 @@ function GoalForm({ state, onClose: closeForm }: { state: null | { goal?: Goal; 
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
 
         <div><FieldLabel htmlFor="gname">Nom</FieldLabel><Input id="gname" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex. Chaise gaming" maxLength={80} /></div>
-        <div><FieldLabel htmlFor="gprice">Prix à atteindre (€)</FieldLabel><Input id="gprice" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="150" /></div>
+        <div><FieldLabel htmlFor="gprice">Prix à atteindre ({curSymbol()})</FieldLabel><Input id="gprice" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="150" /></div>
         <div>
           <FieldLabel>Catégorie</FieldLabel>
           <CatChips>{GOAL_CATS.map((c) => <FChip key={c.id} type="button" $on={cat === c.id} onClick={() => setCat(c.id)}>{c.name}</FChip>)}</CatChips>
@@ -212,11 +212,11 @@ function GoalForm({ state, onClose: closeForm }: { state: null | { goal?: Goal; 
         <div>
           <FieldLabel htmlFor="gr">Mon rythme (facultatif)</FieldLabel>
           <Two>
-            <Input id="gr" inputMode="decimal" value={rAmount} onChange={(e) => setRAmount(e.target.value)} placeholder="10 €" />
+            <Input id="gr" inputMode="decimal" value={rAmount} onChange={(e) => setRAmount(e.target.value)} placeholder={`10 ${curSymbol()}`} />
             <Segmented id="gperiod" value={rPeriod} onChange={setRPeriod} options={[["day", "Jour"], ["week", "Sem."], ["month", "Mois"]]} />
           </Two>
         </div>
-        <PillButton $variant="accent" $block $size="lg" onClick={submit} disabled={busy}>{editing ? "Enregistrer" : "Créer l’objectif"}</PillButton>
+        <PillButton $variant="accent" $block $size="lg" onClick={submit} disabled={busy}>{editing ? "Enregistrer" : "Ajouter"}</PillButton>
       </Stack>
     </Sheet>
   );
@@ -264,7 +264,7 @@ function GoalDetail({ goal, onClose, onEdit }: { goal: Goal | null; onClose: () 
   const hist = [...(g.deposits || [])].reverse().slice(0, 6);
 
   return (
-    <Sheet open={!!goal} onClose={onClose} title="Objectif">
+    <Sheet open={!!goal} onClose={onClose} title="Wishlist">
       <Hero>
         <GoalPhoto goal={g} size={96} radius={22} />
         <div style={{ minWidth: 0 }}>
@@ -281,12 +281,12 @@ function GoalDetail({ goal, onClose, onEdit }: { goal: Goal | null; onClose: () 
         <div><div className="l">Reste à mettre</div><div className="v">{money(left)}</div></div>
       </Split>
       <Progress pct={(saved / (g.price || 1)) * 100} tone={done ? "gold" : "ok"} />
-      {done ? <Eta><b>Objectif atteint.</b> Tu as réuni la somme, tu peux te l’offrir.</Eta>
+      {done ? <Eta><b>Somme réunie.</b> Tu as réuni la somme, tu peux te l’offrir.</Eta>
         : eta && g.rAmount && g.rPeriod ? <Eta>À {money(g.rAmount)} par {PERIOD_LABEL[g.rPeriod]}, atteint vers le <b>{eta.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</b>.</Eta>
         : <Eta>Ajoute un rythme pour estimer la date d’atteinte.</Eta>}
 
       <div style={{ marginTop: 18 }}>
-        <FieldLabel htmlFor="gdep">Verser sur cet objectif (€)</FieldLabel>
+        <FieldLabel htmlFor="gdep">Mettre de côté pour cet article ({curSymbol()})</FieldLabel>
         <Input id="gdep" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="50"
           onKeyDown={(e) => e.key === "Enter" && act(1)} />
         <Quick>

@@ -1,6 +1,7 @@
 /** Réduit une photo choisie dans la galerie en JPEG léger (data URL), pour la stocker gratuitement dans Firestore. */
 export async function compressImage(file: File, max = 720, quality = 0.72): Promise<string> {
-  if (!file.type.startsWith("image/")) throw new Error("not-image");
+  if (!file.type.startsWith("image/") || file.type === "image/svg+xml") throw new Error("not-image");
+  if (file.size > 25 * 1024 * 1024) throw new Error("too-big");
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((res, rej) => {

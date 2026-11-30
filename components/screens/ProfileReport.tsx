@@ -67,19 +67,19 @@ export function ProfileScreen({ onBack }: { onBack: () => void }) {
       <Card $pad={16}>
         <Grid>
           <div className="two">
-            <div><FieldLabel htmlFor="fn">Prénom</FieldLabel><Input id="fn" value={p.firstName} onChange={set("firstName")} autoComplete="given-name" /></div>
-            <div><FieldLabel htmlFor="ln">Nom</FieldLabel><Input id="ln" value={p.lastName} onChange={set("lastName")} autoComplete="family-name" /></div>
+            <div><FieldLabel htmlFor="fn">Prénom</FieldLabel><Input id="fn" value={p.firstName} onChange={set("firstName")} maxLength={60} autoComplete="given-name" /></div>
+            <div><FieldLabel htmlFor="ln">Nom</FieldLabel><Input id="ln" value={p.lastName} onChange={set("lastName")} maxLength={60} autoComplete="family-name" /></div>
           </div>
           <div className="two">
             <div><FieldLabel htmlFor="bd">Date de naissance</FieldLabel><Input id="bd" type="date" value={p.birthDate} onChange={set("birthDate")} max={new Date().toISOString().slice(0, 10)} /></div>
-            <div><FieldLabel htmlFor="ct">Ville</FieldLabel><Input id="ct" value={p.city} onChange={set("city")} autoComplete="address-level2" /></div>
+            <div><FieldLabel htmlFor="ct">Ville</FieldLabel><Input id="ct" value={p.city} onChange={set("city")} maxLength={80} autoComplete="address-level2" /></div>
           </div>
           <div>
             <FieldLabel>Situation</FieldLabel>
             <Segmented id="status" value={p.status || "autre"} onChange={(v) => setP({ ...p, status: v })}
               options={[["etudiant", "Étudiant"], ["alternant", "Alternant"], ["salarie", "Salarié"], ["autre", "Autre"]]} />
           </div>
-          <div><FieldLabel htmlFor="org">École ou entreprise</FieldLabel><Input id="org" value={p.org} onChange={set("org")} placeholder="Ex. Polytech Annecy-Chambéry" /></div>
+          <div><FieldLabel htmlFor="org">École ou entreprise</FieldLabel><Input id="org" value={p.org} onChange={set("org")} maxLength={100} placeholder="Ex. Polytech Annecy-Chambéry" /></div>
           <div><FieldLabel>E-mail du compte</FieldLabel><Input value={user?.email || ""} disabled style={{ opacity: 0.7 }} /></div>
         </Grid>
       </Card>

@@ -90,6 +90,13 @@ const Splash = styled.div`
 
 function Shell() {
   const { status, toast, success, txs, notify } = useStore();
+  // Efface l’écran de chargement quand l’app est prête (au moins 600 ms, pour éviter un clignotement).
+  useEffect(() => {
+    if (status === "loading") return;
+    const t0 = (window as any).__pbBoot || performance.now();
+    const t = setTimeout(() => { document.documentElement.dataset.ready = "1"; }, Math.max(0, 600 - (performance.now() - t0)));
+    return () => clearTimeout(t);
+  }, [status]);
   const [tab, setTab] = useState("home");
   const navTab = tab === "profile" ? "settings" : tab === "report" ? "home" : tab === "goals" ? "budgets" : tab;
   const [month, setMonth] = useState(ymOf(new Date()));
@@ -134,13 +141,7 @@ function Shell() {
   const openTx = (type?: "in" | "out") => setSheet({ type: type || "out" });
   const onEdit = (tx: Tx) => setSheet({ tx });
 
-  if (status === "loading") return (
-    <Splash>
-      <motion.div className="logo" animate={{ scale: [1, 1.06, 1] }} transition={{ repeat: Infinity, duration: 1.2 }}>
-        {[10, 16, 26].map((h, i) => <i key={i} style={{ height: h }} />)}
-      </motion.div>
-    </Splash>
-  );
+  if (status === "loading") return null;          // l’écran de chargement de la page reste affiché
   if (status === "auth") return <><Login /><Toast toast={toast} /></>;
   if (status === "verify") return <><VerifyEmail /><Toast toast={toast} /></>;
   if (status === "forbidden") return <><InviteGate /><Toast toast={toast} /></>;

@@ -6,13 +6,18 @@ import { PALETTES } from "@/lib/format";
  * Design tokens PolyBudget (--pb-*) : interface plate (zéro ombre), boutons pilule, titres en graisse 500.
  * Chaque thème de couleur teinte toute l’interface ; l’or reste réservé aux moments positifs.
  */
+/* Palette catégorielle des graphiques (validée pour le daltonisme), indépendante du thème de couleur. */
+const vizLight = `--viz-1:#257de0; --viz-2:#f47230; --viz-3:#00b894; --viz-4:#f2a600; --viz-5:#ee7fac; --viz-6:#008a17; --viz-7:#6a4ce2; --viz-8:#ec4647; --viz-other:#a3a3a3;`;
+const vizDark = `--viz-1:#338ced; --viz-2:#e76624; --viz-3:#00a888; --viz-4:#d28e05; --viz-5:#e24d8b; --viz-6:#0aac23; --viz-7:#9887ef; --viz-8:#eb6263; --viz-other:#6b6b6b;`;
 const semantic = {
-  light: `--pb-gold:#F2B705; --pb-gold-soft:#FFF4CC; --pb-gold-ink:#7A5200;
+  light: `${vizLight}
+  --pb-gold:#F2B705; --pb-gold-soft:#FFF4CC; --pb-gold-ink:#7A5200;
   --pb-income:#0A7A50; --pb-danger:#D92D3D; --pb-danger-soft:#FDE8EA; --pb-warning:#B45F00;
   --pb-scrim:rgba(25,28,31,.42);
   --cat-l:92%; --cat-s:72%; --cat-fl:30%; --cat-fs:62%;
   color-scheme:light;`,
-  dark: `--pb-gold:#FFC83D; --pb-gold-soft:#3A2F10; --pb-gold-ink:#FFD66B;
+  dark: `${vizDark}
+  --pb-gold:#FFC83D; --pb-gold-soft:#3A2F10; --pb-gold-ink:#FFD66B;
   --pb-income:#4ADE94; --pb-danger:#FF6B76; --pb-danger-soft:#3A1A1E; --pb-warning:#FFA23D;
   --pb-scrim:rgba(0,0,0,.6);
   --cat-l:22%; --cat-s:38%; --cat-fl:78%; --cat-fs:78%;

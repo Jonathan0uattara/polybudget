@@ -2,10 +2,12 @@
 import React, { useMemo } from "react";
 import styled from "styled-components";
 import { motion } from "framer-motion";
-import { ArrowDownLeft, PiggyBank, ChevronLeft, ChevronRight, FileText, Plus, Search, Sparkles } from "lucide-react";
+import { ArrowDownLeft, ChevronLeft, ChevronRight, Cloud, CloudLightning, CloudSun, FileText, Gift, Plus, Search, Sun } from "lucide-react";
+import { Seg, TONE_LABEL, Tone, accountWeather } from "@/lib/weather";
 import { useStore } from "@/lib/store";
 import { Tx, asideOf, byCat, goalLeft, goalSaved, money, moneyShort, ratioTone, shiftYM, shortDate, sortTx, totals, ymMonth, ymOf, ymShort } from "@/lib/format";
 import { GoalPhoto } from "./Goals";
+import { Donut, buildSlices } from "../Donut";
 import { AnimatedAmount, Card, CatIcon, Empty, LinkButton, Progress, RoundButton, Row, Screen, SectionHead } from "../ui";
 
 const Hero = styled.section`
@@ -74,12 +76,20 @@ const Bars = styled.div`
   .m{ font-size:12px; color:var(--pb-muted); text-transform:capitalize; }
   .m.cur{ color:var(--pb-ink); font-weight:600; }
 `;
-const Insight = styled(motion.div)`
+const TONE_BG: Record<Tone, string> = { sun: "var(--pb-gold-soft)", mild: "var(--pb-accent-soft)", cloud: "var(--pb-surface-2)", storm: "var(--pb-danger-soft)" };
+const TONE_FG: Record<Tone, string> = { sun: "var(--pb-gold-ink)", mild: "var(--pb-accent)", cloud: "var(--pb-muted)", storm: "var(--pb-danger)" };
+const TONE_ICON = { sun: Sun, mild: CloudSun, cloud: Cloud, storm: CloudLightning };
+const Insight = styled(motion.div)<{ $tone: Tone }>`
   display:flex; gap:12px; align-items:flex-start; margin-top:12px; padding:16px 18px; border-radius:var(--pb-r-md);
-  background:var(--pb-gold-soft); color:var(--pb-ink); font-size:15px; line-height:1.4;
-  svg{ color:var(--pb-gold-ink); flex:none; margin-top:1px; }
-  b{ font-weight:600; }
+  background:${(p) => TONE_BG[p.$tone]}; color:var(--pb-ink); font-size:15px; line-height:1.45;
+  > svg{ color:${(p) => TONE_FG[p.$tone]}; flex:none; margin-top:2px; }
+  .lbl{ font-size:12px; font-weight:600; letter-spacing:.02em; color:${(p) => TONE_FG[p.$tone]}; margin-bottom:3px; }
+  .x{ margin-top:8px; padding-top:8px; border-top:1px solid color-mix(in srgb, var(--pb-ink) 10%, transparent); font-size:14px; color:var(--pb-muted); }
+  b{ font-weight:600; color:var(--pb-ink); }
 `;
+const Segs = ({ s }: { s: Seg[] }) => <>{s.map((x, i) => (x.b ? <b key={i}>{x.t}</b> : <React.Fragment key={i}>{x.t}</React.Fragment>))}</>;
+
+const Dot = styled.i` display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:7px; vertical-align:1px; `;
 
 const listVariants = { show: { transition: { staggerChildren: 0.04 } } };
 const itemVariants = { hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0 } };
@@ -96,6 +106,9 @@ export default function Home({ month, setMonth, openTx, onEdit, go }: {
   const monthOut = months.map((m) => totals(txs.filter((x) => (x.date || "").startsWith(m))).out);
   const max = Math.max(...monthOut, 1);
   const cats = Object.entries(byCat(list)).sort((a, b) => b[1] - a[1]);
+  const { cats: allCats } = useStore();
+  const donut = useMemo(() => buildSlices(cats, allCats.filter((c) => c.type !== "in").map((c) => c.id), (id) => catById(id).name, t.out),
+    [cats, allCats, catById, t.out]);
   const recent = sortTx(list).slice(0, 5);
   const aside = asideOf(goals, month);                       // versé sur les objectifs ce mois-ci
   const available = t.bal - aside;                           // ce qu’il reste réellement de disponible
@@ -106,15 +119,8 @@ export default function Home({ month, setMonth, openTx, onEdit, go }: {
   const topGoals = [...goals].filter((g) => goalLeft(g) > 0).slice(0, 4);
   const first = (settings.profile?.firstName || settings.name || user?.displayName || "").trim().split(" ")[0];
 
-  let insight: React.ReactNode;
-  if (!txs.length) insight = <>Ajoute ta première dépense avec le bouton <b>+</b> : ton tableau de bord prendra vie tout de suite.</>;
-  else if (settings.monthlyBudget > 0) {
-    const r = settings.monthlyBudget - t.out;
-    insight = r >= 0 ? <>Il te reste <b>{money(r)}</b> sur ton budget de {ymMonth(month)}. Belle maîtrise{first ? `, ${first}` : ""} !</>
-      : <>Budget dépassé de <b>{money(-r)}</b>. Pas de panique : on ajuste et on rebondit le mois prochain.</>;
-  } else if (prevOut > 0 && t.out < prevOut) insight = <><b>{money(prevOut - t.out)}</b> de dépenses en moins que le mois dernier. Bravo !</>;
-  else if (available > 0) insight = <>Solde positif : il te reste <b>{money(available)}</b> de disponible ce mois-ci. Continue comme ça !</>;
-  else insight = <>Fixe un budget mensuel pour suivre ce qu’il te reste à dépenser.</>;
+  const weather = useMemo(() => accountWeather({ txs, month, settings, goals, catById, first }), [txs, month, settings, goals, catById, first]);
+  const WIcon = TONE_ICON[weather.main.tone];
 
   return (
     <>
@@ -154,7 +160,7 @@ export default function Home({ month, setMonth, openTx, onEdit, go }: {
           <Actions>
             <Action className="primary" whileTap={{ scale: 0.92 }} onClick={() => openTx("out")}><span className="c"><Plus size={24} /></span>Dépense</Action>
             <Action whileTap={{ scale: 0.92 }} onClick={() => openTx("in")}><span className="c"><ArrowDownLeft size={22} /></span>Revenu</Action>
-            <Action whileTap={{ scale: 0.92 }} onClick={() => go("goals")}><span className="c"><PiggyBank size={22} /></span>Objectifs</Action>
+            <Action whileTap={{ scale: 0.92 }} onClick={() => go("goals")}><span className="c"><Gift size={22} /></span>Wishlist</Action>
             <Action whileTap={{ scale: 0.92 }} onClick={() => go("report")}><span className="c"><FileText size={22} /></span>Rapport</Action>
           </Actions>
         </Inner>
@@ -178,11 +184,16 @@ export default function Home({ month, setMonth, openTx, onEdit, go }: {
           </Bars>
         </SpendCard>
 
-        <Insight initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
-          <Sparkles size={20} /><div>{insight}</div>
+        <Insight $tone={weather.main.tone} key={weather.main.key + month} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
+          <WIcon size={22} />
+          <div>
+            <div className="lbl">Météo du compte · {TONE_LABEL[weather.main.tone]}</div>
+            <Segs s={weather.main.text} />
+            {weather.extra && <div className="x">À surveiller : <Segs s={weather.extra.text} /></div>}
+          </div>
         </Insight>
 
-        <SectionHead><h2>Objectifs</h2><LinkButton onClick={() => go("goals")}>{goals.length ? "Tout voir" : "Créer"}</LinkButton></SectionHead>
+        <SectionHead><h2>Wishlist</h2><LinkButton onClick={() => go("goals")}>{goals.length ? "Tout voir" : "Ajouter"}</LinkButton></SectionHead>
         {topGoals.length ? (
           <GoalStrip>
             {topGoals.map((g) => { const sv = goalSaved(g); return (
@@ -195,7 +206,7 @@ export default function Home({ month, setMonth, openTx, onEdit, go }: {
             ); })}
           </GoalStrip>
         ) : (
-          <Card><Empty><b>{goals.length ? "Tous tes objectifs sont atteints" : "Un achat en vue ?"}</b>Crée un objectif avec sa photo et mets de côté à ton rythme.</Empty></Card>
+          <Card><Empty><b>{goals.length ? "Toute ta wishlist est financée" : "Un achat en vue ?"}</b>Ajoute-le à ta wishlist avec sa photo et mets de côté à ton rythme.</Empty></Card>
         )}
 
         <SectionHead><h2>Transactions</h2><LinkButton onClick={() => go("history")}>Tout voir</LinkButton></SectionHead>
@@ -209,6 +220,7 @@ export default function Home({ month, setMonth, openTx, onEdit, go }: {
 
         <SectionHead><h2>Où va ton argent</h2></SectionHead>
         <Card>
+          {cats.length > 0 && <Donut slices={donut.slices} total={t.out} label="Dépensé" />}
           {cats.length ? cats.map(([id, v]) => {
             const c = catById(id); const b = settings.budgets?.[id] || 0;
             return (
@@ -216,7 +228,7 @@ export default function Home({ month, setMonth, openTx, onEdit, go }: {
                 <CatIcon cat={c} />
                 <div className="main">
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                    <span className="t">{c.name}</span><span className="amt">{money(v)}</span>
+                    <span className="t"><Dot style={{ background: donut.colorOf(id) }} />{c.name}</span><span className="amt">{money(v)}</span>
                   </div>
                   <div className="s" style={{ marginBottom: 8 }}>{b ? (v <= b ? `reste ${money(b - v)} sur ${money(b)}` : `dépassé de ${money(v - b)}`) : `${Math.round((v / (t.out || 1)) * 100)} % des dépenses`}</div>
                   <Progress pct={(v / (b || t.out || 1)) * 100} tone={b ? ratioTone(v, b) : "ok"} />

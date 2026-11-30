@@ -6,10 +6,12 @@ import {
 } from "firebase/auth";
 import {
   doc, collection, onSnapshot, query, orderBy, limit, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp, increment,
+  terminate, clearIndexedDbPersistence,
   DocumentReference, CollectionReference, Firestore,
 } from "firebase/firestore";
 import { fb } from "./firebase";
-import { Category, DEFAULT_CATS, Goal, HUES, Settings, Tx, TxType, defaultSettings, emptyProfile, goalSaved, todayISO, pad } from "./format";
+import { setDraftOwner } from "./persist";
+import { Category, DEFAULT_CATS, Goal, HUES, Settings, Tx, TxType, defaultSettings, emptyProfile, goalSaved, setCurrency, todayISO, pad } from "./format";
 
 type Status = "loading" | "auth" | "verify" | "ready" | "error" | "forbidden";
 interface Toast { id: number; msg: string }
@@ -50,6 +52,10 @@ function authMessage(e: any): string {
   if (c === "auth/operation-not-allowed") return "La connexion par e-mail n’est pas encore activée dans Firebase.";
   if (c === "auth/unauthorized-domain") return "Domaine non autorisé : ajoute cette adresse dans Firebase > Authentification > Paramètres.";
   return "Connexion impossible, réessaie.";
+}
+/** Données propres au compte gardées sur l’appareil, à effacer à la déconnexion. */
+function clearLocal() {
+  try { ["pb-draft-tx", "pb-draft-goal", "pb-nav"].forEach((k) => localStorage.removeItem(k)); } catch {}
 }
 export const normCode = (c: string) => c.trim().toUpperCase().replace(/\s+/g, "");
 const isPasswordUser = (u: User) => u.providerData.some((p) => p.providerId === "password");
@@ -156,7 +162,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const off = onAuthStateChanged(auth, (u) => {
       unsubs.forEach((f) => f()); unsubs = [];
       if (!u) { setUser(null); setTxs([]); setGoals([]); setStatus("auth"); return; }
-      setUser(u);
+      setUser(u); setDraftOwner(u.uid);
       // Comptes e-mail : accès seulement après vérification de l’adresse.
       if (isPasswordUser(u) && !u.emailVerified) { setStatus("verify"); return; }
       setStatus("loading");
@@ -170,7 +176,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const ready = () => { if (gotS && gotT) setStatus("ready"); };
       unsubs.push(onSnapshot(appRef, (s: any) => {
         if (!s.exists()) {
-          if (!init && !s.metadata.fromCache && !deleting.current) { init = true; setDoc(appRef, defaultSettings()).catch(fail); }
+          if (!init && !s.metadata.fromCache && !deleting.current) { init = true; // Premier lancement : on reprend la devise choisie à l’inscription.
+            let cur = "EUR"; try { cur = localStorage.getItem("pb-currency") || "EUR"; } catch {}
+            setDoc(appRef, { ...defaultSettings(), profile: { ...emptyProfile(), currency: cur } }).catch(fail); }
           setSettings(defaultSettings());
         } else {
           const d: any = s.data();
@@ -212,7 +220,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           : "Connexion impossible, réessaie.");
     }
   }, []);
-  const logout = useCallback(() => { setAuthError(""); signOut(fb().auth); }, []);
+  /** Déconnexion : efface aussi ce qui reste sur l’appareil (brouillons, copie hors ligne de la base). */
+  const logout = useCallback(async () => {
+    setAuthError("");
+    clearLocal();
+    const { auth, db } = fb();
+    try { await signOut(auth); } catch {}
+    try { await terminate(db); await clearIndexedDbPersistence(db); } catch {}
+    location.reload();
+  }, []);
 
   const signInEmail = useCallback(async (email: string, pw: string) => {
     setAuthError(""); setAuthBusy(true);
@@ -316,13 +332,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const prev = goals.find((g) => g.id === id);
       setDoc(doc(goalCol, id), { ...clean, deposits: prev?.deposits || [], createdAt: prev?.createdAt || Date.now() }).catch(fail);
     } else setDoc(doc(goalCol), { ...clean, deposits: [], createdAt: Date.now() }).catch(fail);
-    notify(id ? "Objectif mis à jour" : "Objectif créé");
+    notify(id ? "Article mis à jour" : "Ajouté à ta wishlist");
   }, [goals, fail, notify]);
 
   const deleteGoal = useCallback((id: string) => {
     const { goalCol } = refs.current;
     if (!goalCol) setGoals((l) => l.filter((g) => g.id !== id)); else deleteDoc(doc(goalCol, id)).catch(fail);
-    notify("Objectif supprimé");
+    notify("Retiré de ta wishlist");
   }, [fail, notify]);
 
   const depositGoal = useCallback((id: string, cents: number) => {
@@ -336,7 +352,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     else updateDoc(doc(goalCol, id), { deposits }).catch(fail);
     const reached = cents > 0 && saved < g.price && saved + cents >= g.price;
     if (cents > 0) setSuccess((n) => n + 1);
-    notify(reached ? `Objectif atteint : ${g.name} !` : cents > 0 ? "Versement ajouté" : "Retrait enregistré");
+    notify(reached ? `Somme réunie pour ${g.name} !` : cents > 0 ? "Versement ajouté" : "Retrait enregistré");
   }, [goals, fail, notify]);
 
   const cats = settings.categories;
@@ -354,7 +370,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const rows = [...txs].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     let data: string, name: string;
     if (f === "csv") {
-      const q = (v: any) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      // Une cellule qui commence par = + - @ serait exécutée comme formule par Excel : on la neutralise.
+      const q = (v: any) => { let x = String(v ?? ""); if (/^[=+\-@\t\r]/.test(x)) x = "'" + x; return `"${x.replace(/"/g, '""')}"`; };
       data = "\ufeffdate;type;categorie;montant;note\n" + rows.map((t) =>
         [t.date, t.type === "in" ? "revenu" : "depense", catById(t.cat).name, (t.amount / 100).toFixed(2).replace(".", ","), t.note]
           .map(q).join(";")).join("\n");
@@ -374,6 +391,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const importFile = useCallback(async (file: File) => {
     const { txCol } = refs.current; if (!txCol) return;
+    if (file.size > 5 * 1024 * 1024) { notify("Fichier trop lourd (5 Mo maximum)."); return; }
     let j: any; try { j = JSON.parse(await file.text()); } catch { notify("Ce fichier n’est pas un JSON valide."); return; }
     const arr: any[] = (Array.isArray(j) ? j :
       ["transactions", "depenses", "expenses", "items", "data", "entries"].map((k) => j?.[k]).find(Array.isArray) ||
@@ -413,6 +431,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
     }
     if (!items.length) { notify("Aucune transaction reconnue dans ce fichier."); return; }
+    if (items.length > 5000) { notify("Trop de transactions dans ce fichier (5 000 maximum)."); return; }
     const key = (t: any) => `${t.date}|${t.type}|${t.amount}|${(t.note || "").toLowerCase()}`;
     const seen = new Set(txs.map(key));
     const fresh = items.filter((t) => { const k = key(t); if (seen.has(k)) return false; seen.add(k); return true; });
@@ -443,7 +462,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       alert("Par sécurité, reconnecte-toi juste avant de supprimer ton compte. Tu vas être déconnecté : reconnecte-toi puis relance la suppression.");
       signOut(auth); return;
     }
-    if (!confirm("Supprimer définitivement ton compte et toutes tes données (transactions, objectifs, profil) ?")) return;
+    if (!confirm("Supprimer définitivement ton compte et toutes tes données (transactions, wishlist, profil) ?")) return;
     if (!confirm("Dernière confirmation : cette action est irréversible.")) return;
     deleting.current = true;
     try {
@@ -454,9 +473,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         (b: any) => b.delete(doc(db, "members", u.uid)),
       ]);
       await deleteUser(u);
+      clearLocal();
+      try { await terminate(db); await clearIndexedDbPersistence(db); } catch {}
       alert("Ton compte et tes données ont été supprimés.");
+      location.reload();
     } catch (e) { deleting.current = false; fail(e); }
   }, [txs, goals, fail]);
+
+  setCurrency(settings.profile?.currency);       // appliquée avant le rendu des écrans
 
   const value = useMemo<Store>(() => ({
     status, user, settings, txs, toast, success, authError, signIn, logout, saveTx, deleteTx,

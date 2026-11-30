@@ -4,7 +4,7 @@ import styled from "styled-components";
 import { motion } from "framer-motion";
 import { CalendarDays, PenLine } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { Tx, TxType, centsToInput, parseAmount, todayISO } from "@/lib/format";
+import { Tx, TxType, curSymbol, centsToInput, parseAmount, todayISO } from "@/lib/format";
 import { Sheet, Keypad, pushKey } from "./overlays";
 import { DRAFT_TX, clearDraft, saveDraft } from "@/lib/persist";
 import { CatIcon, PillButton, Segmented } from "./ui";
@@ -102,7 +102,7 @@ export default function TxSheet({ state, onClose: closeSheet }: { state: SheetSt
           initial={{ scale: 0.98 }} animate={{ scale: 1 }} transition={{ duration: 0.12 }}>
           {type === "in" && amount ? "+" : ""}{amount || "0"}
           <motion.span className="caret" animate={{ opacity: [1, 0, 1] }} transition={{ repeat: Infinity, duration: 1.1 }} />
-          <span className="cur">€</span>
+          <span className="cur">{curSymbol()}</span>
         </motion.span>
       </AmountBox>
 

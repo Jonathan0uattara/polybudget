@@ -7,7 +7,7 @@ import {
   Dumbbell, GraduationCap, BookOpen, Repeat, Smartphone, Gift, Briefcase, PiggyBank, Sparkles, Tag, Wallet,
   Music, Gamepad2, Baby, Dog, Scissors, LucideIcon,
 } from "lucide-react";
-import { Category } from "@/lib/format";
+import { Category, currency, curDecimals, curSymbol } from "@/lib/format";
 
 /* ---------- Icônes de catégories ---------- */
 export const ICONS: Record<string, LucideIcon> = {
@@ -144,8 +144,8 @@ export function AnimatedAmount({ cents, size = 56, signed = false }: { cents: nu
   }, [cents]);
   const p = fmtParts(shown);
   return (
-    <Big $size={size} aria-label={`${(cents / 100).toFixed(2)} euros`}>
-      {p.neg ? "−" : signed && cents > 0 ? "+" : ""}{p.euros}<small>,{p.cents} €</small>
+    <Big $size={size} aria-label={`${(cents / 100).toFixed(2)} ${currency()}`}>
+      {p.neg ? "−" : signed && cents > 0 ? "+" : ""}{p.euros}<small>{curDecimals() > 0 ? `,${p.cents}` : ""} {curSymbol()}</small>
     </Big>
   );
 }

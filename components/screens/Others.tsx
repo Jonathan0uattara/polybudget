@@ -4,7 +4,7 @@ import styled from "styled-components";
 import { motion } from "framer-motion";
 import { ChevronRight, FileText, LogOut, Minus, Plus, Search, Trash2, Upload } from "lucide-react";
 import { applyStyle, currentStyle, useStore } from "@/lib/store";
-import { Category, HUES, PALETTES, Tx, TxType, centsToInput, dayLabel, money, parseAmount, ratioTone, sortTx, totals, ymLabel, ymOf } from "@/lib/format";
+import { CURRENCIES, Category, HUES, PALETTES, curSymbol, emptyProfile, Tx, TxType, centsToInput, dayLabel, money, parseAmount, ratioTone, sortTx, totals, ymLabel, ymOf } from "@/lib/format";
 import {
   AnimatedAmount, Card, CatIcon, Empty, FieldLabel, ICON_CHOICES, ICONS, Input, PillButton, Progress, Row, Screen,
   SectionHead, Segmented, Title,
@@ -157,7 +157,7 @@ export function Budgets({ view, go }: { view: "month" | "goals"; go: (t: string)
   const head = (
     <>
       <Title>Budgets</Title>
-      <Segmented id="bview" value={view} onChange={(v) => go(v === "goals" ? "goals" : "budgets")} options={[["month", "Mensuel"], ["goals", "Objectifs"]]} />
+      <Segmented id="bview" value={view} onChange={(v) => go(v === "goals" ? "goals" : "budgets")} options={[["month", "Mensuel"], ["goals", "Wishlist"]]} />
     </>
   );
   if (view === "goals") return <Screen>{head}<GoalsView /></Screen>;
@@ -168,12 +168,12 @@ export function Budgets({ view, go }: { view: "month" | "goals"; go: (t: string)
       <BigCard style={{ marginTop: 14 }}>
         <div className="lbl">Budget mensuel · {ymLabel(ym)}</div>
         <StepRow>
-          <Step onClick={() => setBudget("__global", settings.monthlyBudget - 5000)} aria-label="Moins 50 €"><Minus size={20} /></Step>
+          <Step onClick={() => setBudget("__global", settings.monthlyBudget - 5000)} aria-label={`Moins 50 ${curSymbol()}`}><Minus size={20} /></Step>
           <BudgetInput value={settings.monthlyBudget} onCommit={(c) => setBudget("__global", c)} />
-          <Step onClick={() => setBudget("__global", settings.monthlyBudget + 5000)} aria-label="Plus 50 €"><Plus size={20} /></Step>
+          <Step onClick={() => setBudget("__global", settings.monthlyBudget + 5000)} aria-label={`Plus 50 ${curSymbol()}`}><Plus size={20} /></Step>
         </StepRow>
         {settings.monthlyBudget > 0 && <div style={{ marginTop: 16 }}><Progress pct={(t.out / settings.monthlyBudget) * 100} tone={ratioTone(t.out, settings.monthlyBudget)} /></div>}
-        <div className="hint">Les boutons ajoutent ou retirent 50 €</div>
+        <div className="hint">Les boutons ajoutent ou retirent 50 {curSymbol()}</div>
       </BigCard>
       <Pair>
         <div><div className="l">Reste à dépenser</div><div className={`v ${settings.monthlyBudget ? (remain >= 0 ? "ok" : "over") : ""}`}>{settings.monthlyBudget ? money(remain) : "—"}</div></div>
@@ -183,9 +183,9 @@ export function Budgets({ view, go }: { view: "month" | "goals"; go: (t: string)
       <BigCard style={{ marginTop: 10 }}>
         <div className="lbl">Objectif d’épargne mensuel</div>
         <StepRow>
-          <Step onClick={() => setBudget("__save", settings.savingsGoal - 5000)} aria-label="Moins 50 €"><Minus size={20} /></Step>
+          <Step onClick={() => setBudget("__save", settings.savingsGoal - 5000)} aria-label={`Moins 50 ${curSymbol()}`}><Minus size={20} /></Step>
           <BudgetInput value={settings.savingsGoal} onCommit={(c) => setBudget("__save", c)} />
-          <Step onClick={() => setBudget("__save", settings.savingsGoal + 5000)} aria-label="Plus 50 €"><Plus size={20} /></Step>
+          <Step onClick={() => setBudget("__save", settings.savingsGoal + 5000)} aria-label={`Plus 50 ${curSymbol()}`}><Plus size={20} /></Step>
         </StepRow>
         {settings.savingsGoal > 0 && <div style={{ marginTop: 16 }}><Progress pct={(Math.max(0, t.bal) / settings.savingsGoal) * 100} tone="gold" /></div>}
         <div className="hint">Mis de côté ce mois-ci : {money(Math.max(0, t.bal))}</div>
@@ -201,9 +201,9 @@ export function Budgets({ view, go }: { view: "month" | "goals"; go: (t: string)
                 <CatIcon cat={c} size={40} />
                 <div className="main"><div className="t">{c.name}</div><div className="s">{money(v)}{b ? ` sur ${money(b)}` : " dépensés"}</div></div>
                 <div className="mini">
-                  <Step $sm onClick={() => setBudget(c.id, b - 1000)} aria-label="Moins 10 €"><Minus size={15} /></Step>
+                  <Step $sm onClick={() => setBudget(c.id, b - 1000)} aria-label={`Moins 10 ${curSymbol()}`}><Minus size={15} /></Step>
                   <BudgetInput value={b} onCommit={(x) => setBudget(c.id, x)} />
-                  <Step $sm onClick={() => setBudget(c.id, b + 1000)} aria-label="Plus 10 €"><Plus size={15} /></Step>
+                  <Step $sm onClick={() => setBudget(c.id, b + 1000)} aria-label={`Plus 10 ${curSymbol()}`}><Plus size={15} /></Step>
                 </div>
               </div>
               {b > 0 && (
@@ -256,6 +256,10 @@ const Swatches = styled.div`
   i{ width:40px; height:40px; border-radius:50%; display:block; }
 `;
 
+const CurSelect = styled.select`
+  width:100%; height:48px; padding:0 16px; border:0; border-radius:var(--pb-pill); background:var(--pb-bg); color:var(--pb-ink); font-size:16px;
+`;
+
 export function SettingsScreen({ go }: { go: (t: string) => void }) {
   const [uiStyle, setUiStyle] = useState("classic");
   useEffect(() => { setUiStyle(currentStyle()); }, []);
@@ -295,6 +299,11 @@ export function SettingsScreen({ go }: { go: (t: string) => void }) {
             </button>
           ))}
         </Swatches>
+        <FieldLabel htmlFor="cur" style={{ marginTop: 16 }}>Devise</FieldLabel>
+        <CurSelect id="cur" value={settings.profile?.currency || "EUR"}
+          onChange={(e) => patchSettings({ profile: { ...emptyProfile(), ...settings.profile, currency: e.target.value } })}>
+          {CURRENCIES.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.id})</option>)}
+        </CurSelect>
         <FieldLabel style={{ marginTop: 16 }}>Style (test)</FieldLabel>
         <Segmented id="uistyle" value={uiStyle} onChange={(v) => { applyStyle(v); setUiStyle(v); }}
           options={[["classic", "Classique"], ["pixel", "Pixel"]]} />
