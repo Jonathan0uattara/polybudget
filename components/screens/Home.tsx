@@ -89,6 +89,11 @@ const Insight = styled(motion.div)<{ $tone: Tone }>`
 `;
 const Segs = ({ s }: { s: Seg[] }) => <>{s.map((x, i) => (x.b ? <b key={i}>{x.t}</b> : <React.Fragment key={i}>{x.t}</React.Fragment>))}</>;
 
+const Analysis = styled.ul`
+  list-style:none; margin:4px 10px 10px; padding:12px 14px; border-radius:16px; background:var(--pb-bg);
+  display:grid; gap:7px; font-size:14px; line-height:1.4; color:var(--pb-muted);
+  b{ color:var(--pb-ink); font-weight:600; }
+`;
 const Dot = styled.i` display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:7px; vertical-align:1px; `;
 
 const listVariants = { show: { transition: { staggerChildren: 0.04 } } };
@@ -107,6 +112,33 @@ export default function Home({ month, setMonth, openTx, onEdit, go }: {
   const max = Math.max(...monthOut, 1);
   const cats = Object.entries(byCat(list)).sort((a, b) => b[1] - a[1]);
   const { cats: allCats } = useStore();
+  // Analyse en clair de la répartition, comparée au mois précédent
+  const analysis = useMemo(() => {
+    const prev: Record<string, number> = {};
+    txs.filter((x) => x.type !== "in" && (x.date || "").startsWith(shiftYM(month, -1))).forEach((x) => { prev[x.cat] = (prev[x.cat] || 0) + x.amount; });
+    const lines: { key: string; parts: React.ReactNode }[] = [];
+    if (!cats.length || !t.out) return lines;
+    const pct = (v: number) => Math.round((v / t.out) * 100);
+    const evo = (id: string, v: number) => {
+      const p = prev[id] || 0; if (!p) return null;
+      const d = Math.round(((v - p) / p) * 100); if (Math.abs(d) < 5) return <>, stable par rapport au mois dernier</>;
+      return <>, {d > 0 ? "en hausse" : "en baisse"} de <b>{Math.abs(d)} %</b> par rapport au mois dernier</>;
+    };
+    const [topId, topV] = cats[0];
+    lines.push({ key: "top", parts: <>Premier poste : <b>{catById(topId).name}</b>, {pct(topV)} % de tes dépenses{evo(topId, topV)}.</> });
+    const ids = new Set([...cats.map(([id]) => id), ...Object.keys(prev)]);
+    const deltas = [...ids].map((id) => ({ id, d: (cats.find(([c]) => c === id)?.[1] || 0) - (prev[id] || 0) }));
+    const up = deltas.filter((x) => x.id !== topId && x.d >= 500).sort((a, b) => b.d - a.d)[0];
+    const down = deltas.filter((x) => x.id !== topId && x.d <= -500).sort((a, b) => a.d - b.d)[0];
+    if (up) lines.push({ key: "up", parts: <>Plus forte hausse : <b>{catById(up.id).name}</b>, +{money(up.d)} par rapport au mois dernier.</> });
+    if (down) lines.push({ key: "down", parts: <>Plus belle économie : <b>{catById(down.id).name}</b>, −{money(-down.d)} par rapport au mois dernier.</> });
+    if (lines.length < 3 && cats.length > 2) {
+      const [lowId, lowV] = cats[cats.length - 1];
+      lines.push({ key: "low", parts: <>Poste le plus léger : <b>{catById(lowId).name}</b> ({money(lowV)}).</> });
+    }
+    return lines.slice(0, 3);
+  }, [cats, txs, month, t.out, catById]);
+
   const donut = useMemo(() => buildSlices(cats, allCats.filter((c) => c.type !== "in").map((c) => c.id), (id) => catById(id).name, t.out),
     [cats, allCats, catById, t.out]);
   const recent = sortTx(list).slice(0, 5);
@@ -221,6 +253,9 @@ export default function Home({ month, setMonth, openTx, onEdit, go }: {
         <SectionHead><h2>Où va ton argent</h2></SectionHead>
         <Card>
           {cats.length > 0 && <Donut slices={donut.slices} total={t.out} label="Dépensé" />}
+          {analysis.length > 0 && (
+            <Analysis>{analysis.map((l) => <li key={l.key}>{l.parts}</li>)}</Analysis>
+          )}
           {cats.length ? cats.map(([id, v]) => {
             const c = catById(id); const b = settings.budgets?.[id] || 0;
             return (
