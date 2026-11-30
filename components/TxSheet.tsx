@@ -10,7 +10,7 @@ import { DRAFT_TX, clearDraft, saveDraft } from "@/lib/persist";
 import { CatIcon, PillButton, Segmented } from "./ui";
 
 export interface TxDraft { type: TxType; amount: string; cat: string; date: string; note: string; txId?: string }
-export type SheetState = null | { tx?: Tx; type?: TxType; draft?: TxDraft };
+export type SheetState = null | { tx?: Tx; type?: TxType; draft?: TxDraft; date?: string };
 
 const AmountBox = styled.div`
   text-align:center; margin:22px 0 4px;
@@ -59,7 +59,7 @@ export default function TxSheet({ state, onClose: closeSheet }: { state: SheetSt
     setType(t?.type || state.type || "out");
     setAmount(t ? centsToInput(t.amount) : "");
     setCat(t?.cat || (state.type === "in" ? "salaire" : "alim"));
-    setDate(t?.date || todayISO());
+    setDate(t?.date || state.date || todayISO());
     setNote(t?.note || "");
   }, [state]);
 

@@ -42,6 +42,24 @@ export function accountWeather(p: {
     return { main: { key: "start", tone: "mild", score: 0, text: [T("Ajoute ta première dépense avec le bouton "), B("+"), T(" : la météo de ton compte se mettra à jour toute seule.")] } };
   }
 
+  /* ---------- Mois à venir : prévision ---------- */
+  if (month > ymOf(now)) {
+    if (!list.length) return { main: { key: "plan-empty", tone: "mild", score: 0, text: [T("Mois à venir : ajoute tes revenus et dépenses prévus (loyer, abonnements, courses…) pour voir ce qu’il te restera.")] } };
+    if (budget > 0) {
+      const r = budget - out;
+      add("pbudget", r >= 0 ? "sun" : "storm", 60, r >= 0
+        ? [T("Prévu : "), B(money(out)), T(" de dépenses. Il resterait "), B(money(r)), T(" sur ton budget, soit "), B(`${money(r / dim)} par jour`), T(".")]
+        : [T("Prévu : "), B(money(out)), T(", soit "), B(money(-r)), T(" au-dessus de ton budget. Revois tes prévisions.")]);
+    }
+    if (inc > 0) {
+      const save = inc - out;
+      add("psave", save >= 0 ? "sun" : "storm", 55, save >= 0
+        ? [T("Tu pourrais mettre de côté "), B(money(save)), T(", soit "), B(`${Math.round((save / inc) * 100)} %`), T(" de tes revenus prévus.")]
+        : [T("Les dépenses prévues dépassent tes revenus prévus de "), B(money(-save)), T(".")]);
+    } else add("pnoinc", "mild", 30, [T("Ajoute aussi tes revenus prévus pour savoir combien tu pourras mettre de côté.")]);
+    return pick(sig);
+  }
+
   /* ---------- Mois passé : bilan ---------- */
   if (!isNow) {
     if (!list.length) return { main: { key: "empty", tone: "mild", score: 0, text: [T("Aucune transaction enregistrée ce mois-là.")] } };

@@ -138,7 +138,9 @@ function Shell() {
   }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (status === "ready") saveDraft(NAV_KEY, { tab, month }); }, [tab, month, status]);
-  const openTx = (type?: "in" | "out") => setSheet({ type: type || "out" });
+  // Sur un autre mois que le mois en cours, la saisie est datée du 1er de ce mois (pratique pour prévoir).
+  const openTx = (type?: "in" | "out") =>
+    setSheet({ type: type || "out", date: tab === "home" && month !== ymOf(new Date()) ? `${month}-01` : undefined });
   const onEdit = (tx: Tx) => setSheet({ tx });
 
   if (status === "loading") return null;          // l’écran de chargement de la page reste affiché

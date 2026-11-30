@@ -104,6 +104,8 @@ export default function Home({ month, setMonth, openTx, onEdit, go }: {
 }) {
   const { user, settings, txs, catById, goals } = useStore();
   const isNow = month === ymOf(new Date());
+  const isFuture = month > ymOf(new Date());
+  const maxMonth = shiftYM(ymOf(new Date()), 12);
   const list = useMemo(() => txs.filter((t) => (t.date || "").startsWith(month)), [txs, month]);
   const t = totals(list);
   const prevOut = useMemo(() => totals(txs.filter((x) => (x.date || "").startsWith(shiftYM(month, -1)))).out, [txs, month]);
@@ -146,7 +148,8 @@ export default function Home({ month, setMonth, openTx, onEdit, go }: {
   const available = t.bal - aside;                           // ce qu’il reste réellement de disponible
   const budget = settings.monthlyBudget;
   const now = new Date();
-  const daysLeft = isNow ? new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1 : 0;
+  const dim = (() => { const [yy, mm] = month.split("-").map(Number); return new Date(yy, mm, 0).getDate(); })();
+  const daysLeft = isNow ? dim - now.getDate() + 1 : isFuture ? dim : 0;
   const remain = budget - t.out;
   const topGoals = [...goals].filter((g) => goalLeft(g) > 0).slice(0, 4);
   const first = (settings.profile?.firstName || settings.name || user?.displayName || "").trim().split(" ")[0];
@@ -169,8 +172,8 @@ export default function Home({ month, setMonth, openTx, onEdit, go }: {
           <BalanceZone>
             <MonthSwitch>
               <button onClick={() => setMonth(shiftYM(month, -1))} aria-label="Mois précédent"><ChevronLeft size={18} /></button>
-              <span>Disponible · {ymMonth(month)}</span>
-              <button onClick={() => setMonth(shiftYM(month, 1))} disabled={isNow} aria-label="Mois suivant"><ChevronRight size={18} /></button>
+              <span>{isFuture ? "Prévision" : "Disponible"} · {ymMonth(month)}</span>
+              <button onClick={() => setMonth(shiftYM(month, 1))} disabled={month >= maxMonth} aria-label="Mois suivant"><ChevronRight size={18} /></button>
             </MonthSwitch>
             <div style={{ marginTop: 10 }}><AnimatedAmount cents={available} size={58} /></div>
             <Tiles>
@@ -179,8 +182,8 @@ export default function Home({ month, setMonth, openTx, onEdit, go }: {
                 {budget > 0 ? <div className={`v ${remain < 0 ? "over" : ""}`}>{moneyShort(remain)}</div> : <div className="v link">Définir</div>}
               </button>
               <button onClick={() => go("budgets")}>
-                <div className="l">{isNow ? `Par jour · ${daysLeft} j` : "Budget"}</div>
-                <div className="v">{budget > 0 ? (isNow ? moneyShort(Math.max(0, remain) / daysLeft) : moneyShort(budget)) : "—"}</div>
+                <div className="l">{daysLeft ? `Par jour · ${daysLeft} j` : "Budget"}</div>
+                <div className="v">{budget > 0 ? (daysLeft ? moneyShort(Math.max(0, remain) / daysLeft) : moneyShort(budget)) : "—"}</div>
               </button>
               <button onClick={() => go("goals")}>
                 <div className="l">Mis de côté</div>
