@@ -4,7 +4,8 @@ import styled from "styled-components";
 import { motion } from "framer-motion";
 import { ChevronRight, FileText, LogOut, Minus, Plus, Search, Trash2, Upload } from "lucide-react";
 import { applyStyle, currentStyle, useStore } from "@/lib/store";
-import { CURRENCIES, Category, HUES, PALETTES, curSymbol, emptyProfile, Tx, TxType, centsToInput, dayLabel, money, parseAmount, ratioTone, sortTx, totals, ymLabel, ymOf } from "@/lib/format";
+import { useWeatherPref } from "@/lib/prefs";
+import { CURRENCIES, Category, HUES, PALETTES, curSymbol, emptyProfile, Tx, TxType, centsToInput, dayLabel, money, parseAmount, ratioTone, sortTx, totals, ymLabel, ymOf, deMonth } from "@/lib/format";
 import {
   AnimatedAmount, Card, CatIcon, Empty, FieldLabel, ICON_CHOICES, ICONS, Input, PillButton, Progress, Row, Screen,
   SectionHead, Segmented, Title,
@@ -166,7 +167,7 @@ export function Budgets({ view, go }: { view: "month" | "goals"; go: (t: string)
     <Screen>
       {head}
       <BigCard style={{ marginTop: 14 }}>
-        <div className="lbl">Budget mensuel · {ymLabel(ym)}</div>
+        <div className="lbl">Budget mensuel {deMonth(ymLabel(ym))}</div>
         <StepRow>
           <Step onClick={() => setBudget("__global", settings.monthlyBudget - 5000)} aria-label={`Moins 50 ${curSymbol()}`}><Minus size={20} /></Step>
           <BudgetInput value={settings.monthlyBudget} onCommit={(c) => setBudget("__global", c)} />
@@ -176,7 +177,7 @@ export function Budgets({ view, go }: { view: "month" | "goals"; go: (t: string)
         <div className="hint">Les boutons ajoutent ou retirent 50 {curSymbol()}</div>
       </BigCard>
       <Pair>
-        <div><div className="l">Reste à dépenser</div><div className={`v ${settings.monthlyBudget ? (remain >= 0 ? "ok" : "over") : ""}`}>{settings.monthlyBudget ? money(remain) : "—"}</div></div>
+        <div><div className="l">Reste à dépenser</div><div className={`v ${settings.monthlyBudget ? (remain >= 0 ? "ok" : "over") : ""}`}>{settings.monthlyBudget ? money(remain) : "Non défini"}</div></div>
         <div><div className="l">Déjà dépensé</div><div className="v">{money(t.out)}</div></div>
       </Pair>
 
@@ -265,6 +266,7 @@ export function SettingsScreen({ go }: { go: (t: string) => void }) {
   useEffect(() => { setUiStyle(currentStyle()); }, []);
   const { user, settings, cats, patchSettings, logout, exportData, importFile, wipeAll, notify, txs, deleteAccount } = useStore();
   const fileRef = useRef<HTMLInputElement>(null);
+  const [wxPref, setWxPref] = useWeatherPref();
   const [nc, setNc] = useState<{ name: string; type: TxType; icon: string; h: number }>({ name: "", type: "out", icon: "tag", h: 38 });
   const display = [settings.profile?.firstName, settings.profile?.lastName].filter(Boolean).join(" ") || settings.name || user?.displayName || "";
 
@@ -310,6 +312,9 @@ export function SettingsScreen({ go }: { go: (t: string) => void }) {
         <FieldLabel style={{ marginTop: 16 }}>Mode</FieldLabel>
         <Segmented id="theme" value={settings.theme || "auto"} onChange={(v) => patchSettings({ theme: v })}
           options={[["auto", "Automatique"], ["light", "Clair"], ["dark", "Sombre"]]} />
+        <FieldLabel style={{ marginTop: 16 }}>Météo du compte sur l’accueil</FieldLabel>
+        <Segmented id="weather" value={wxPref} onChange={(v) => setWxPref(v)}
+          options={[["open", "Dépliée"], ["folded", "Repliée"], ["hidden", "Masquée"]]} />
       </Card>
 
       <SectionHead><h2>Données</h2></SectionHead>
@@ -360,7 +365,7 @@ export function SettingsScreen({ go }: { go: (t: string) => void }) {
       <div style={{ marginTop: 10 }}>
         <PillButton $variant="danger" $block onClick={deleteAccount}><Trash2 size={18} />Supprimer mon compte</PillButton>
       </div>
-      <p style={{ textAlign: "center", color: "var(--pb-muted)", fontSize: 13, marginTop: 16 }}>PolyBudget v2 · {user?.email}</p>
+      <p style={{ textAlign: "center", color: "var(--pb-muted)", fontSize: 13, marginTop: 16 }}>PolyBudget v2<br />{user?.email}</p>
     </Screen>
   );
 }

@@ -111,6 +111,8 @@ export const ymOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
 export const shiftYM = (ym: string, k: number) => { const [y, m] = ym.split("-").map(Number); return ymOf(new Date(y, m - 1 + k, 1)); };
 export const ymLabel = (ym: string) => { const [y, m] = ym.split("-").map(Number); return new Date(y, m - 1, 1).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }); };
 export const ymMonth = (ym: string) => { const [y, m] = ym.split("-").map(Number); return new Date(y, m - 1, 1).toLocaleDateString("fr-FR", { month: "long" }); };
+/** « de décembre 2026 », « d’avril 2026 » : élision devant une voyelle. */
+export const deMonth = (label: string) => (/^[aeiouyàâéèêîôû]/i.test(label) ? "d’" : "de ") + label;
 export const ymShort = (ym: string) => { const [y, m] = ym.split("-").map(Number); return new Date(y, m - 1, 1).toLocaleDateString("fr-FR", { month: "short" }).replace(".", ""); };
 export const parseAmount = (s: string) => { const v = parseFloat(String(s).replace(/\s/g, "").replace(",", ".")); return isFinite(v) ? Math.round(v * 100) : NaN; };
 export const centsToInput = (c: number) => (c ? (c / 100).toFixed(2).replace(".", ",").replace(/,00$/, "") : "");

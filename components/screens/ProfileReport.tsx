@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, FileDown } from "lucide-react";
 import { useStore } from "@/lib/store";
 import {
-  Profile, STATUS_LABELS, ageOf, byCat, emptyProfile, money, shiftYM, shortDate, sortTx, totals, ymLabel, ymOf,
+  Profile, STATUS_LABELS, ageOf, byCat, emptyProfile, money, shiftYM, shortDate, sortTx, totals, ymLabel, ymOf, deMonth,
 } from "@/lib/format";
 import { Card, CatIcon, FieldLabel, Input, PillButton, RoundButton, Screen, SectionHead, Segmented } from "../ui";
 
@@ -61,7 +61,7 @@ export function ProfileScreen({ onBack }: { onBack: () => void }) {
       <Hero>
         <div className="av">{user?.photoURL ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" /> : (full[0] || "P").toUpperCase()}</div>
         <div className="n">{full}</div>
-        <div className="m">{[age !== null ? `${age} ans` : "", p.status ? STATUS_LABELS[p.status] : "", p.city].filter(Boolean).join(" · ") || user?.email}</div>
+        <div className="m">{[age !== null ? `${age} ans` : "", p.status ? STATUS_LABELS[p.status] : "", p.city].filter(Boolean).join(", ") || user?.email}</div>
       </Hero>
 
       <Card $pad={16}>
@@ -165,12 +165,12 @@ export function ReportScreen({ onBack }: { onBack: () => void }) {
           <RHead>
             <div>
               <div className="brand"><div className="logo">{[6, 10, 16].map((h, i) => <i key={i} style={{ height: h }} />)}</div>PolyBudget</div>
-              <div className="t">Rapport · {ymLabel(month)}</div>
+              <div className="t">Rapport {deMonth(ymLabel(month))}</div>
             </div>
             <div className="who">
               {name && <><b>{name}</b><br /></>}
-              {[age !== null ? `${age} ans` : "", p.status ? STATUS_LABELS[p.status] : ""].filter(Boolean).join(" · ")}{(age !== null || p.status) && <br />}
-              {[p.org, p.city].filter(Boolean).join(" · ")}{(p.org || p.city) && <br />}
+              {[age !== null ? `${age} ans` : "", p.status ? STATUS_LABELS[p.status] : ""].filter(Boolean).join(", ")}{(age !== null || p.status) && <br />}
+              {[p.org, p.city].filter(Boolean).join(", ")}{(p.org || p.city) && <br />}
               Édité le {new Date().toLocaleDateString("fr-FR")}
             </div>
           </RHead>
@@ -179,7 +179,7 @@ export function ReportScreen({ onBack }: { onBack: () => void }) {
             <div><div className="l">Revenus</div><div className="v in" style={{ color: "var(--pb-income)" }}>{money(t.inc)}</div></div>
             <div><div className="l">Dépenses</div><div className="v">{money(t.out)}</div></div>
             <div><div className="l">Solde</div><div className="v">{money(t.bal)}</div></div>
-            <div><div className="l">Taux d’épargne</div><div className="v">{savingRate !== null ? `${savingRate} %` : "—"}</div></div>
+            <div><div className="l">Taux d’épargne</div><div className="v">{savingRate !== null ? `${savingRate} %` : "Sans revenu"}</div></div>
           </Kpis>
 
           <p style={{ fontSize: 14, color: "var(--pb-muted)", marginTop: 14 }}>
@@ -196,7 +196,7 @@ export function ReportScreen({ onBack }: { onBack: () => void }) {
                 <tr key={id}>
                   <td><span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}><CatIcon cat={c} size={28} />{c.name}</span></td>
                   <td><span style={{ display: "flex", alignItems: "center", gap: 8 }}><Bar $w={pct} style={{ flex: 1 }} /><span style={{ fontSize: 12, color: "var(--pb-muted)", width: 34 }}>{pct} %</span></span></td>
-                  <td className="r" style={{ color: "var(--pb-muted)" }}>{b ? money(b) : "—"}</td>
+                  <td className="r" style={{ color: "var(--pb-muted)" }}>{b ? money(b) : "Aucun"}</td>
                   <td className="r">{money(v)}</td>
                 </tr>); })}</tbody>
             </table>
@@ -215,14 +215,14 @@ export function ReportScreen({ onBack }: { onBack: () => void }) {
               <thead><tr><th>Date</th><th>Libellé</th><th>Catégorie</th><th className="r">Montant</th></tr></thead>
               <tbody>{list.map((x) => (
                 <tr key={x.id}>
-                  <td style={{ whiteSpace: "nowrap" }}>{shortDate(x.date)}</td><td>{x.note || "—"}</td>
+                  <td style={{ whiteSpace: "nowrap" }}>{shortDate(x.date)}</td><td>{x.note || ""}</td>
                   <td style={{ color: "var(--pb-muted)" }}>{catById(x.cat).name}</td>
                   <td className={`r ${x.type === "in" ? "in" : ""}`}>{x.type === "in" ? "+" : "−"}{money(x.amount)}</td>
                 </tr>))}</tbody>
             </table>
           ) : <p style={{ color: "var(--pb-muted)" }}>Aucune transaction.</p>}
 
-          <p style={{ fontSize: 12, color: "var(--pb-muted)", marginTop: 28, textAlign: "center" }}>Généré par PolyBudget · document personnel</p>
+          <p style={{ fontSize: 12, color: "var(--pb-muted)", marginTop: 28, textAlign: "center" }}>Généré par PolyBudget. Document personnel.</p>
         </Paper>
       </motion.div>
     </Screen>

@@ -7,7 +7,7 @@ import { money } from "@/lib/format";
 /**
  * Anneau de répartition des dépenses.
  * Couleurs : palette catégorielle validée (daltonisme), attribuée dans l’ordre fixe des catégories
- * de dépense de l’utilisateur — une catégorie garde toujours la même couleur, quel que soit son rang.
+ * de dépense de l’utilisateur : une catégorie garde toujours la même couleur, quel que soit son rang.
  * Au-delà de 8 catégories, ou pour les petites parts, tout passe dans « Autres » (gris).
  */
 export const SERIES = [
