@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import styled from "styled-components";
 import { motion } from "framer-motion";
-import { Check, ChevronRight, FileText, FlaskConical, LogOut, Minus, Plus, Save, Search, Trash2, Upload, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, FileText, FlaskConical, LogOut, Minus, Plus, Save, Search, Trash2, Upload, X } from "lucide-react";
 import { applyStyle, currentStyle, useStore } from "@/lib/store";
 import { useWeatherPref } from "@/lib/prefs";
 import { CURRENCIES, Category, HUES, PALETTES, curSymbol, emptyProfile, Tx, TxType, centsToInput, dayLabel, money, parseAmount, ratioTone, sortTx, totals, ymLabel, ymOf, deMonth } from "@/lib/format";
@@ -129,6 +129,7 @@ const BRow = styled.div`
   .rest{ display:flex; justify-content:space-between; font-size:13px; color:var(--pb-muted); margin-top:7px; font-variant-numeric:tabular-nums; }
   .rest b{ color:var(--pb-ink); font-weight:600; } .rest .over, .rest .over b{ color:var(--pb-danger); }
   .mini{ flex:none; }
+  .rm{ margin-left:12px; font-size:13px; font-weight:600; color:var(--pb-muted); text-decoration:underline; }
   .mini input{ width:64px; height:34px; text-align:center; border:0; border-radius:var(--pb-pill); background:var(--pb-bg);
                font-weight:600; font-variant-numeric:tabular-nums; color:var(--pb-ink); }
   .mini input:focus{ box-shadow:inset 0 0 0 2px var(--pb-accent); }
@@ -145,6 +146,13 @@ function BudgetInput({ value, onCommit, className }: { value: number; onCommit: 
       onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
   );
 }
+
+const IdleToggle = styled.button`
+  width:100%; display:flex; align-items:center; justify-content:space-between; margin-top:12px; padding:12px 6px;
+  font-weight:600; font-size:14px; color:var(--pb-muted);
+  &[aria-expanded="true"] svg{ transform:rotate(180deg); }
+  svg{ transition:transform .2s ease; }
+`;
 
 /* ---------- Simulation : carte d’accès et bilan des écarts ---------- */
 const SimCard = styled(Card)`
@@ -169,14 +177,20 @@ function SimPanel() {
     <SimCard>
       <div className="h"><FlaskConical size={20} />Simuler un mois</div>
       <div className="d">Teste une autre répartition de tes budgets et ajoute des dépenses fictives. Ton vrai compte ne bouge pas tant que tu n’appliques pas.</div>
-      <PillButton $variant="primary" onClick={() => startSim()}>Lancer une simulation</PillButton>
+      <div className="btns">
+        <PillButton $variant="primary" onClick={() => startSim({ blank: true })}>Partir de zéro</PillButton>
+        <PillButton $variant="soft" onClick={() => startSim()}>Partir de mon mois</PillButton>
+      </div>
+      <div className="d" style={{ margin: "10px 0 0", fontSize: 13 }}>
+        <b>De zéro</b> : budgets à 0 et mois vide, tu rentres tout toi-même. <b>De mon mois</b> : tes budgets et dépenses actuels, plus ce que tu ajoutes.
+      </div>
       {scenarios.length > 0 && (
         <div style={{ marginTop: 14 }}>
           <FieldLabel>Scénarios enregistrés</FieldLabel>
           {scenarios.map((sc) => (
             <div className="sc" key={sc.name}>
               <span className="n">{sc.name}</span>
-              <PillButton $variant="soft" style={{ height: 36, padding: "0 14px", fontSize: 14 }} onClick={() => startSim(sc)}>Ouvrir</PillButton>
+              <PillButton $variant="soft" style={{ height: 36, padding: "0 14px", fontSize: 14 }} onClick={() => startSim({ from: sc })}>Ouvrir</PillButton>
               <button className="del" aria-label={`Supprimer ${sc.name}`} onClick={() => confirm(`Supprimer le scénario « ${sc.name} » ?`) && deleteScenario(sc.name)}><Trash2 size={17} /></button>
             </div>
           ))}
@@ -197,8 +211,10 @@ function SimPanel() {
 
   return (
     <SimCard>
-      <div className="h"><FlaskConical size={20} />{sim.name ? `Simulation « ${sim.name} »` : "Simulation en cours"}</div>
-      <div className="d">Modifie les budgets ci-dessous et ajoute des dépenses avec le bouton +. Toute l’app se recalcule, mais rien n’est enregistré dans ton compte.</div>
+      <div className="h"><FlaskConical size={20} />{sim.name ? `Simulation « ${sim.name} »` : sim.blank ? "Simulation à zéro" : "Simulation en cours"}</div>
+      <div className="d">{sim.blank
+        ? "Tes vraies dépenses sont masquées. Fixe tes budgets ci-dessous et ajoute tes dépenses fictives avec le bouton +."
+        : "Modifie les budgets ci-dessous et ajoute des dépenses avec le bouton +."} Toute l’app se recalcule, mais rien n’est enregistré dans ton compte.</div>
       <FieldLabel>Écarts avec ton vrai budget</FieldLabel>
       {rows.length ? rows.map((r) => (
         <div className="diff" key={r.k}><span>{r.label}</span><span className={r.d > 0 ? "up" : "down"}>{sign(r.d)}</span></div>
@@ -225,6 +241,7 @@ function SimPanel() {
 
 export function Budgets({ view, go }: { view: "month" | "goals"; go: (t: string) => void }) {
   const { settings, txs, cats, setBudget } = useStore();
+  const [showIdle, setShowIdle] = useState(false);
   const ym = ymOf(new Date());
   const list = txs.filter((t) => (t.date || "").startsWith(ym));
   const t = totals(list);
@@ -238,6 +255,45 @@ export function Budgets({ view, go }: { view: "month" | "goals"; go: (t: string)
       <Segmented id="bview" value={view} onChange={(v) => go(v === "goals" ? "goals" : "budgets")} options={[["month", "Mensuel"], ["goals", "Wishlist"]]} />
     </>
   );
+
+  // En haut : budgets fixés ou déjà entamés (les plus consommés d’abord). En bas, repliées : les catégories sans rien.
+  const outCats = cats.filter((c) => c.type !== "in");
+  const used = (id: string) => (settings.budgets?.[id] || 0) > 0 || (spent[id] || 0) > 0;
+  const bud = (id: string) => settings.budgets?.[id] || 0;
+  const active = outCats.filter((c) => used(c.id)).sort((a, b) => {
+    const ba = bud(a.id), bb = bud(b.id);
+    if (!!ba !== !!bb) return ba ? -1 : 1;                                    // budgets fixés d’abord
+    if (ba && bb) return (spent[b.id] || 0) / bb - (spent[a.id] || 0) / ba;   // puis les plus consommés
+    return (spent[b.id] || 0) - (spent[a.id] || 0);
+  });
+  const idle = outCats.filter((c) => !used(c.id));
+  const idleOpen = showIdle || active.length === 0;   // rien d’actif (simulation à zéro) : la liste s’ouvre d’elle-même
+  const renderRow = (c: Category) => {
+    const b = settings.budgets?.[c.id] || 0; const v = spent[c.id] || 0;
+    return (
+      <BRow key={c.id}>
+        <div className="top">
+          <CatIcon cat={c} size={40} />
+          <div className="main"><div className="t">{c.name}</div><div className="s">{money(v)}{b ? ` sur ${money(b)}` : " dépensés"}</div></div>
+          <div className="mini">
+            <Step $sm onClick={() => setBudget(c.id, b - 1000)} aria-label={`Moins 10 ${curSymbol()}`}><Minus size={15} /></Step>
+            <BudgetInput value={b} onCommit={(x) => setBudget(c.id, x)} />
+            <Step $sm onClick={() => setBudget(c.id, b + 1000)} aria-label={`Plus 10 ${curSymbol()}`}><Plus size={15} /></Step>
+          </div>
+        </div>
+        {b > 0 && (
+          <>
+            <div style={{ marginTop: 10 }}><Progress pct={(v / b) * 100} tone={ratioTone(v, b)} /></div>
+            <div className="rest">
+              {v <= b ? <span>Reste <b>{money(b - v)}</b></span> : <span className="over">Dépassé de <b>{money(v - b)}</b></span>}
+              <span>{Math.round((v / b) * 100)} %<button className="rm" onClick={() => setBudget(c.id, 0)} aria-label={`Retirer le budget ${c.name}`}>Retirer</button></span>
+            </div>
+          </>
+        )}
+      </BRow>
+    );
+  };
+
   if (view === "goals") return <Screen>{head}<GoalsView /></Screen>;
 
   return (
@@ -271,33 +327,19 @@ export function Budgets({ view, go }: { view: "month" | "goals"; go: (t: string)
       </BigCard>
 
       <SectionHead><h2>Par catégorie</h2></SectionHead>
-      <Card $pad={4}>
-        {cats.filter((c) => c.type !== "in").map((c) => {
-          const b = settings.budgets?.[c.id] || 0; const v = spent[c.id] || 0;
-          return (
-            <BRow key={c.id}>
-              <div className="top">
-                <CatIcon cat={c} size={40} />
-                <div className="main"><div className="t">{c.name}</div><div className="s">{money(v)}{b ? ` sur ${money(b)}` : " dépensés"}</div></div>
-                <div className="mini">
-                  <Step $sm onClick={() => setBudget(c.id, b - 1000)} aria-label={`Moins 10 ${curSymbol()}`}><Minus size={15} /></Step>
-                  <BudgetInput value={b} onCommit={(x) => setBudget(c.id, x)} />
-                  <Step $sm onClick={() => setBudget(c.id, b + 1000)} aria-label={`Plus 10 ${curSymbol()}`}><Plus size={15} /></Step>
-                </div>
-              </div>
-              {b > 0 && (
-                <>
-                  <div style={{ marginTop: 10 }}><Progress pct={(v / b) * 100} tone={ratioTone(v, b)} /></div>
-                  <div className="rest">
-                    {v <= b ? <span>Reste <b>{money(b - v)}</b></span> : <span className="over">Dépassé de <b>{money(v - b)}</b></span>}
-                    <span>{Math.round((v / b) * 100)} %</span>
-                  </div>
-                </>
-              )}
-            </BRow>
-          );
-        })}
-      </Card>
+      {active.length > 0 && (
+        <Card $pad={4}>
+          {active.map(renderRow)}
+        </Card>
+      )}
+      {idle.length > 0 && (
+        <>
+          <IdleToggle onClick={() => setShowIdle(!idleOpen)} aria-expanded={idleOpen}>
+            <span>{active.length ? `Sans budget ce mois-ci (${idle.length})` : "Choisis tes budgets"}</span><ChevronDown size={18} />
+          </IdleToggle>
+          {idleOpen && <Card $pad={4} style={{ marginTop: 8 }}>{idle.map(renderRow)}</Card>}
+        </>
+      )}
     </Screen>
   );
 }

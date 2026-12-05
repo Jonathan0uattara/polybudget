@@ -49,6 +49,13 @@ const paletteCss = PALETTES.slice(1).map((p) => {
   :root[data-palette="${p.id}"][data-theme="dark"]{${t.dark}}`;
 }).join("\n");
 
+/* Mode simulation : toute l’app passe en ambre, quel que soit le thème choisi, pour qu’on sente le brouillon. */
+const simTint = tint(36, 92, 34, 64);
+const simCss = `
+  html:root[data-sim][data-sim]{${simTint.light}}
+  @media (prefers-color-scheme: dark){ html:root[data-sim][data-sim]:not([data-theme="light"]){${simTint.dark}} }
+  html:root[data-sim][data-sim][data-theme="dark"]{${simTint.dark}}`;
+
 /* ---------- Style « Pixel » (test) : matrice de points, noir et blanc, une seule touche de rouge ---------- */
 const dots = (c: string, bg: string) =>
   `linear-gradient(180deg, transparent 35%, ${bg} 100%), radial-gradient(circle, ${c} 1.1px, transparent 1.6px) 0 0/9px 9px ${bg}`;
@@ -98,6 +105,7 @@ export const GlobalStyle = createGlobalStyle`
   @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ ${dark} } }
   :root[data-theme="dark"]{ ${dark} }
   ${paletteCss}
+  ${simCss}
   ${pixelCss}
 
   *,*::before,*::after{ box-sizing:border-box; }

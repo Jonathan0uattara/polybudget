@@ -37,11 +37,11 @@ interface Store {
   deleteGoal: (id: string) => void; depositGoal: (id: string, cents: number) => void;
   /* Simulation : brouillon local des budgets et de transactions fictives, jamais écrit dans Firestore. */
   sim: Sim | null; realSettings: Settings; scenarios: Scenario[];
-  startSim: (from?: Scenario) => void; applySim: () => void; quitSim: () => void;
+  startSim: (opts?: { from?: Scenario; blank?: boolean }) => void; applySim: () => void; quitSim: () => void;
   saveScenario: (name: string) => void; deleteScenario: (name: string) => void;
 }
 
-export interface Sim { name?: string; budgets: Record<string, number>; monthlyBudget: number; savingsGoal: number; txs: Tx[] }
+export interface Sim { name?: string; blank?: boolean; budgets: Record<string, number>; monthlyBudget: number; savingsGoal: number; txs: Tx[] }
 export type Scenario = Sim & { name: string; savedAt: number };
 const SIM_KEY = "pb-sim";
 const SCEN_KEY = "pb-scenarios";
@@ -367,11 +367,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [persist, setSim]);
 
   /* ---------- Simulation ---------- */
-  const startSim = useCallback((from?: Scenario) => {
+  const startSim = useCallback((opts: { from?: Scenario; blank?: boolean } = {}) => {
+    const { from, blank } = opts;
     setSim(from
-      ? { name: from.name, budgets: { ...from.budgets }, monthlyBudget: from.monthlyBudget, savingsGoal: from.savingsGoal, txs: [...from.txs] }
-      : { budgets: { ...(settings.budgets || {}) }, monthlyBudget: settings.monthlyBudget || 0, savingsGoal: settings.savingsGoal || 0, txs: [] });
-    notify(from ? `Scénario « ${from.name} » ouvert` : "Simulation ouverte : rien n’est enregistré");
+      ? { name: from.name, blank: !!from.blank, budgets: { ...from.budgets }, monthlyBudget: from.monthlyBudget, savingsGoal: from.savingsGoal, txs: [...from.txs] }
+      : blank
+        ? { blank: true, budgets: {}, monthlyBudget: 0, savingsGoal: 0, txs: [] }
+        : { budgets: { ...(settings.budgets || {}) }, monthlyBudget: settings.monthlyBudget || 0, savingsGoal: settings.savingsGoal || 0, txs: [] });
+    notify(from ? `Scénario « ${from.name} » ouvert` : blank ? "Simulation à zéro : rien n’est enregistré" : "Simulation ouverte : rien n’est enregistré");
   }, [settings, setSim, notify]);
 
   const quitSim = useCallback(() => { setSim(null); notify("Simulation fermée, rien n’a changé"); }, [setSim, notify]);
@@ -561,7 +564,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   // Pendant une simulation, les écrans voient les budgets du brouillon et les transactions fictives en plus des vraies.
   const shownSettings = useMemo(() => sim ? { ...settings, budgets: sim.budgets, monthlyBudget: sim.monthlyBudget, savingsGoal: sim.savingsGoal } : settings, [sim, settings]);
-  const shownTxs = useMemo(() => sim && sim.txs.length ? [...sim.txs, ...txs] : txs, [sim, txs]);
+  // « Partir de zéro » : seules les transactions fictives comptent, les vraies sont masquées le temps de la simulation.
+  const shownTxs = useMemo(() => !sim ? txs : sim.blank ? sim.txs : sim.txs.length ? [...sim.txs, ...txs] : txs, [sim, txs]);
 
   const value = useMemo<Store>(() => ({
     status, user, settings: shownSettings, txs: shownTxs, toast, success, authError, signIn, logout, saveTx, deleteTx,

@@ -109,7 +109,7 @@ const itemVariants = { hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0 } 
 export default function Home({ month, setMonth, openTx, onEdit, go }: {
   month: string; setMonth: (m: string) => void; openTx: (type?: "in" | "out") => void; onEdit: (t: Tx) => void; go: (tab: string) => void;
 }) {
-  const { user, settings, txs, catById, goals } = useStore();
+  const { user, settings, txs, catById, goals, sim } = useStore();
   const isNow = month === ymOf(new Date());
   const isFuture = month > ymOf(new Date());
   const maxMonth = shiftYM(ymOf(new Date()), 12);
@@ -151,7 +151,7 @@ export default function Home({ month, setMonth, openTx, onEdit, go }: {
   const donut = useMemo(() => buildSlices(cats, allCats.filter((c) => c.type !== "in").map((c) => c.id), (id) => catById(id).name, t.out),
     [cats, allCats, catById, t.out]);
   const recent = sortTx(list).slice(0, 5);
-  const aside = asideOf(goals, month);                       // versé sur les objectifs ce mois-ci
+  const aside = sim?.blank ? 0 : asideOf(goals, month);     // versé sur les objectifs ce mois-ci (ignoré en simulation à zéro)
   const available = t.bal - aside;                           // ce qu’il reste réellement de disponible
   const budget = settings.monthlyBudget;
   const now = new Date();
