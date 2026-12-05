@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import styled from "styled-components";
 import { motion } from "framer-motion";
-import { ChevronRight, FileText, LogOut, Minus, Plus, Search, Trash2, Upload } from "lucide-react";
+import { Check, ChevronRight, FileText, FlaskConical, LogOut, Minus, Plus, Save, Search, Trash2, Upload, X } from "lucide-react";
 import { applyStyle, currentStyle, useStore } from "@/lib/store";
 import { useWeatherPref } from "@/lib/prefs";
 import { CURRENCIES, Category, HUES, PALETTES, curSymbol, emptyProfile, Tx, TxType, centsToInput, dayLabel, money, parseAmount, ratioTone, sortTx, totals, ymLabel, ymOf, deMonth } from "@/lib/format";
@@ -146,6 +146,83 @@ function BudgetInput({ value, onCommit, className }: { value: number; onCommit: 
   );
 }
 
+/* ---------- Simulation : carte d’accès et bilan des écarts ---------- */
+const SimCard = styled(Card)`
+  margin-top:14px; padding:18px;
+  .h{ display:flex; align-items:center; gap:10px; font-weight:600; font-size:16px; }
+  .h svg{ color:var(--pb-accent); flex:none; }
+  .d{ font-size:14px; color:var(--pb-muted); line-height:1.45; margin:6px 0 14px; }
+  .btns{ display:flex; gap:8px; flex-wrap:wrap; }
+  .diff{ display:flex; justify-content:space-between; gap:10px; font-size:14px; padding:7px 0; font-variant-numeric:tabular-nums; }
+  .diff + .diff{ border-top:1px solid var(--pb-line); }
+  .diff .up{ color:var(--pb-danger); font-weight:600; } .diff .down{ color:var(--pb-income); font-weight:600; }
+  .sc{ display:flex; align-items:center; gap:8px; padding:8px 0; }
+  .sc + .sc{ border-top:1px solid var(--pb-line); }
+  .sc .n{ flex:1; min-width:0; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .sc .del{ width:36px; height:36px; border-radius:50%; display:grid; place-items:center; color:var(--pb-muted); }
+`;
+
+function SimPanel() {
+  const { sim, realSettings, settings, cats, scenarios, startSim, applySim, quitSim, saveScenario, deleteScenario } = useStore();
+
+  if (!sim) return (
+    <SimCard>
+      <div className="h"><FlaskConical size={20} />Simuler un mois</div>
+      <div className="d">Teste une autre répartition de tes budgets et ajoute des dépenses fictives. Ton vrai compte ne bouge pas tant que tu n’appliques pas.</div>
+      <PillButton $variant="primary" onClick={() => startSim()}>Lancer une simulation</PillButton>
+      {scenarios.length > 0 && (
+        <div style={{ marginTop: 14 }}>
+          <FieldLabel>Scénarios enregistrés</FieldLabel>
+          {scenarios.map((sc) => (
+            <div className="sc" key={sc.name}>
+              <span className="n">{sc.name}</span>
+              <PillButton $variant="soft" style={{ height: 36, padding: "0 14px", fontSize: 14 }} onClick={() => startSim(sc)}>Ouvrir</PillButton>
+              <button className="del" aria-label={`Supprimer ${sc.name}`} onClick={() => confirm(`Supprimer le scénario « ${sc.name} » ?`) && deleteScenario(sc.name)}><Trash2 size={17} /></button>
+            </div>
+          ))}
+        </div>
+      )}
+    </SimCard>
+  );
+
+  // Écarts entre le brouillon et le vrai compte
+  const rows: { k: string; label: string; d: number }[] = [];
+  const push = (k: string, label: string, a: number, b: number) => { if (a !== b) rows.push({ k, label, d: a - b }); };
+  push("g", "Budget mensuel", settings.monthlyBudget || 0, realSettings.monthlyBudget || 0);
+  push("e", "Objectif d’épargne", settings.savingsGoal || 0, realSettings.savingsGoal || 0);
+  cats.filter((c) => c.type !== "in").forEach((c) => push(c.id, c.name, settings.budgets?.[c.id] || 0, realSettings.budgets?.[c.id] || 0));
+  const fakeOut = sim.txs.filter((t) => t.type !== "in").reduce((a, t) => a + t.amount, 0);
+  const fakeIn = sim.txs.filter((t) => t.type === "in").reduce((a, t) => a + t.amount, 0);
+  const sign = (d: number) => (d > 0 ? "+" : "−") + money(Math.abs(d));
+
+  return (
+    <SimCard>
+      <div className="h"><FlaskConical size={20} />{sim.name ? `Simulation « ${sim.name} »` : "Simulation en cours"}</div>
+      <div className="d">Modifie les budgets ci-dessous et ajoute des dépenses avec le bouton +. Toute l’app se recalcule, mais rien n’est enregistré dans ton compte.</div>
+      <FieldLabel>Écarts avec ton vrai budget</FieldLabel>
+      {rows.length ? rows.map((r) => (
+        <div className="diff" key={r.k}><span>{r.label}</span><span className={r.d > 0 ? "up" : "down"}>{sign(r.d)}</span></div>
+      )) : <div className="d" style={{ margin: "4px 0 0" }}>Aucun écart pour l’instant.</div>}
+      {sim.txs.length > 0 && (
+        <div className="diff" style={{ marginTop: 6 }}>
+          <span>{sim.txs.length} transaction{sim.txs.length > 1 ? "s" : ""} fictive{sim.txs.length > 1 ? "s" : ""}</span>
+          <span>{fakeOut ? `−${money(fakeOut)}` : ""}{fakeOut && fakeIn ? ", " : ""}{fakeIn ? `+${money(fakeIn)}` : ""}</span>
+        </div>
+      )}
+      <div className="btns" style={{ marginTop: 16 }}>
+        <PillButton $variant="primary" onClick={() => {
+          if (confirm("Appliquer ces budgets à ton compte ? Les transactions fictives ne seront pas enregistrées.")) applySim();
+        }}><Check size={17} />Appliquer</PillButton>
+        <PillButton $variant="soft" onClick={() => { const n = prompt("Nom du scénario :", sim.name || ""); if (n) saveScenario(n); }}><Save size={17} />Enregistrer</PillButton>
+        <PillButton $variant="ghost" onClick={() => {
+          if (!rows.length && !sim.txs.length) { quitSim(); return; }
+          if (confirm("Quitter sans rien changer ? Le brouillon sera effacé (sauf s’il est enregistré comme scénario).")) quitSim();
+        }}><X size={17} />Quitter</PillButton>
+      </div>
+    </SimCard>
+  );
+}
+
 export function Budgets({ view, go }: { view: "month" | "goals"; go: (t: string) => void }) {
   const { settings, txs, cats, setBudget } = useStore();
   const ym = ymOf(new Date());
@@ -166,6 +243,7 @@ export function Budgets({ view, go }: { view: "month" | "goals"; go: (t: string)
   return (
     <Screen>
       {head}
+      <SimPanel />
       <BigCard style={{ marginTop: 14 }}>
         <div className="lbl">Budget mensuel {deMonth(ymLabel(ym))}</div>
         <StepRow>

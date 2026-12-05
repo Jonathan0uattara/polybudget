@@ -135,6 +135,8 @@ const ToastBox = styled(motion.div)`
   background:var(--pb-ink); color:var(--pb-bg); padding:12px 18px; border-radius:var(--pb-pill);
   font-weight:500; font-size:14px; max-width:90vw; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   @media (min-width:900px){ bottom:32px; }
+  html[data-sim] &{ bottom:calc(156px + env(safe-area-inset-bottom,0px)); }
+  @media (min-width:900px){ html[data-sim] &{ bottom:88px; } }
 `;
 export function Toast({ toast }: { toast: { id: number; msg: string } | null }) {
   return (

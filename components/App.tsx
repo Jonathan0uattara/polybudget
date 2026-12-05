@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import styled from "styled-components";
 import { AnimatePresence, motion } from "framer-motion";
-import { House, List, Plus, Settings2, Target } from "lucide-react";
+import { FlaskConical, House, List, Plus, Settings2, Target } from "lucide-react";
 import { GlobalStyle } from "@/styles/GlobalStyle";
 import { StoreProvider, initStyle, useStore } from "@/lib/store";
 import { Tx, ymOf } from "@/lib/format";
@@ -38,8 +38,9 @@ const TABS = [
   { id: "settings", label: "Réglages", icon: Settings2 },
 ];
 
-const Layout = styled.div`
+const Layout = styled.div<{ $sim?: boolean }>`
   min-height:100dvh;
+  ${(p) => (p.$sim ? "main{ padding-bottom:64px; }" : "")}
   @media (min-width:900px){ padding-left:248px; }
 `;
 const BottomBar = styled.nav`
@@ -81,6 +82,16 @@ const AddPill = styled(motion.button)`
   display:flex; align-items:center; justify-content:center; gap:8px; height:50px; border-radius:var(--pb-pill);
   background:var(--pb-ink); color:var(--pb-bg); font-weight:600; font-size:15px; white-space:nowrap; padding:0 16px;
 `;
+/* Bandeau visible partout pendant une simulation */
+const SimBar = styled(motion.div)`
+  position:fixed; z-index:45; left:50%;
+  bottom:calc(84px + env(safe-area-inset-bottom,0px)); width:min(calc(100% - 24px), 440px);
+  display:flex; align-items:center; gap:10px; padding:8px 8px 8px 14px; border-radius:var(--pb-pill);
+  background:var(--pb-ink); color:var(--pb-bg); box-shadow:0 12px 30px -12px rgba(0,0,0,.45); font-size:14px; font-weight:600;
+  .t{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  button{ height:34px; padding:0 14px; border-radius:var(--pb-pill); background:var(--pb-bg); color:var(--pb-ink); font-weight:600; font-size:13px; flex:none; }
+  @media (min-width:900px){ bottom:24px; left:calc(50% + 124px); }
+`;
 const Splash = styled.div`
   min-height:100dvh; display:grid; place-items:center; background:var(--pb-bg);
   .logo{ width:56px; height:56px; border-radius:18px; background:var(--pb-ink); display:flex; align-items:flex-end; justify-content:center; gap:4px; padding:13px; }
@@ -89,7 +100,11 @@ const Splash = styled.div`
 `;
 
 function Shell() {
-  const { status, toast, success, txs, notify } = useStore();
+  const { status, toast, success, txs, notify, sim } = useStore();
+  // Signale la simulation au CSS (les messages se placent au-dessus du bandeau).
+  useEffect(() => {
+    if (sim) document.documentElement.dataset.sim = "1"; else delete document.documentElement.dataset.sim;
+  }, [sim]);
   // Efface l’écran de chargement quand l’app est prête (au moins 600 ms, pour éviter un clignotement).
   useEffect(() => {
     if (status === "loading") return;
@@ -163,7 +178,7 @@ function Shell() {
     <Home month={month} setMonth={setMonth} openTx={openTx} onEdit={onEdit} go={go} />;
 
   return (
-    <Layout>
+    <Layout $sim={!!sim}>
       <Side aria-label="Navigation" className="no-print">
         <div className="brand"><div className="logo">{[7, 11, 18].map((h, i) => <i key={i} style={{ height: h }} />)}</div>PolyBudget</div>
         {TABS.map(({ id, label, icon: I }) => (
@@ -195,6 +210,16 @@ function Shell() {
           </Tab>
         ))}
       </BottomBar>
+
+      <AnimatePresence>
+        {sim && tab !== "budgets" && (
+          <SimBar className="no-print" initial={{ opacity: 0, y: 12, x: "-50%" }} animate={{ opacity: 1, y: 0, x: "-50%" }} exit={{ opacity: 0, y: 12, x: "-50%" }}>
+            <FlaskConical size={17} />
+            <span className="t">{sim.name ? `Simulation « ${sim.name} »` : "Simulation en cours"}</span>
+            <button onClick={() => go("budgets")}>Gérer</button>
+          </SimBar>
+        )}
+      </AnimatePresence>
 
       <TxSheet state={sheet} onClose={() => setSheet(null)} />
       <Toast toast={toast} />

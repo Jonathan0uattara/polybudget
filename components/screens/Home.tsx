@@ -35,7 +35,7 @@ const MonthSwitch = styled.div`
   display:inline-flex; align-items:center; gap:2px; color:var(--pb-muted); font-size:15px; font-weight:500;
   button{ width:30px; height:30px; border-radius:50%; display:grid; place-items:center; color:var(--pb-ink); }
   button:disabled{ opacity:.25; }
-  span{ min-width:132px; text-transform:capitalize; }
+  span{ min-width:132px; }
 `;
 const Tiles = styled.div`
   display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:20px auto 0; max-width:440px;
@@ -310,7 +310,7 @@ export function TxRow({ t, onClick }: { t: Tx; onClick: () => void }) {
       <CatIcon cat={c} />
       <div className="main">
         <div className="t">{t.note || c.name}</div>
-        <div className="s">{t.note ? `${c.name}, ` : ""}{shortDate(t.date)}</div>
+        <div className="s">{t.sim ? <b style={{ color: "var(--pb-accent)", fontWeight: 600 }}>Fictive, </b> : null}{t.note ? `${c.name}, ` : ""}{shortDate(t.date)}</div>
       </div>
       <div className={`amt ${inc ? "in" : ""}`}>{inc ? "+" : "−"}{money(t.amount)}</div>
     </Row>

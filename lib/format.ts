@@ -1,6 +1,6 @@
 export type TxType = "in" | "out";
 export interface Category { id: string; name: string; icon: string; h: number; type: TxType }
-export interface Tx { id: string; type: TxType; amount: number; cat: string; date: string; note?: string; createdAt?: number }
+export interface Tx { id: string; type: TxType; amount: number; cat: string; date: string; note?: string; createdAt?: number; sim?: boolean }
 export interface Profile {
   firstName: string; lastName: string; birthDate: string; city: string;
   status: "etudiant" | "alternant" | "salarie" | "autre" | ""; org: string; currency: string;
