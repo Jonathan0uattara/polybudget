@@ -1,10 +1,12 @@
 "use client";
 import React, { useMemo } from "react";
+import { AnimatePresence } from "framer-motion";
 import styled from "styled-components";
 import { motion } from "framer-motion";
-import { ArrowDownLeft, ChevronLeft, ChevronRight, Cloud, CloudLightning, CloudSun, FileText, Gift, Plus, Search, Sun } from "lucide-react";
+import { ArrowDownLeft, ChevronDown, ChevronLeft, ChevronRight, Cloud, CloudLightning, CloudSun, FileText, Gift, Plus, Search, Sun } from "lucide-react";
 import { Seg, TONE_LABEL, Tone, accountWeather } from "@/lib/weather";
 import { useStore } from "@/lib/store";
+import { useWeatherPref } from "@/lib/prefs";
 import { Tx, asideOf, byCat, goalLeft, goalSaved, money, moneyShort, ratioTone, shiftYM, shortDate, sortTx, totals, ymMonth, ymOf, ymShort } from "@/lib/format";
 import { GoalPhoto } from "./Goals";
 import { Donut, buildSlices } from "../Donut";
@@ -33,7 +35,7 @@ const MonthSwitch = styled.div`
   display:inline-flex; align-items:center; gap:2px; color:var(--pb-muted); font-size:15px; font-weight:500;
   button{ width:30px; height:30px; border-radius:50%; display:grid; place-items:center; color:var(--pb-ink); }
   button:disabled{ opacity:.25; }
-  span{ min-width:132px; text-transform:capitalize; }
+  span{ min-width:132px; }
 `;
 const Tiles = styled.div`
   display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:20px auto 0; max-width:440px;
@@ -83,7 +85,12 @@ const Insight = styled(motion.div)<{ $tone: Tone }>`
   display:flex; gap:12px; align-items:flex-start; margin-top:12px; padding:16px 18px; border-radius:var(--pb-r-md);
   background:${(p) => TONE_BG[p.$tone]}; color:var(--pb-ink); font-size:15px; line-height:1.45;
   > svg{ color:${(p) => TONE_FG[p.$tone]}; flex:none; margin-top:2px; }
-  .lbl{ font-size:12px; font-weight:600; letter-spacing:.02em; color:${(p) => TONE_FG[p.$tone]}; margin-bottom:3px; }
+  .body{ flex:1; min-width:0; }
+  .head{ width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; text-align:left; color:inherit; }
+  .head svg{ color:${(p) => TONE_FG[p.$tone]}; flex:none; transition:transform .2s ease; }
+  .head[aria-expanded="false"] svg{ transform:rotate(-90deg); }
+  .lbl{ font-size:12px; font-weight:600; letter-spacing:.02em; color:${(p) => TONE_FG[p.$tone]}; }
+  .txt{ padding-top:3px; }
   .x{ margin-top:8px; padding-top:8px; border-top:1px solid color-mix(in srgb, var(--pb-ink) 10%, transparent); font-size:14px; color:var(--pb-muted); }
   b{ font-weight:600; color:var(--pb-ink); }
 `;
@@ -156,6 +163,8 @@ export default function Home({ month, setMonth, openTx, onEdit, go }: {
 
   const weather = useMemo(() => accountWeather({ txs, month, settings, goals, catById, first }), [txs, month, settings, goals, catById, first]);
   const WIcon = TONE_ICON[weather.main.tone];
+  const [wxPref, setWxPref] = useWeatherPref();
+  const wxOpen = wxPref === "open";
 
   return (
     <>
@@ -172,7 +181,7 @@ export default function Home({ month, setMonth, openTx, onEdit, go }: {
           <BalanceZone>
             <MonthSwitch>
               <button onClick={() => setMonth(shiftYM(month, -1))} aria-label="Mois précédent"><ChevronLeft size={18} /></button>
-              <span>{isFuture ? "Prévision" : "Disponible"} · {ymMonth(month)}</span>
+              <span>{isFuture ? `Prévision pour ${ymMonth(month)}` : `Disponible en ${ymMonth(month)}`}</span>
               <button onClick={() => setMonth(shiftYM(month, 1))} disabled={month >= maxMonth} aria-label="Mois suivant"><ChevronRight size={18} /></button>
             </MonthSwitch>
             <div style={{ marginTop: 10 }}><AnimatedAmount cents={available} size={58} /></div>
@@ -182,8 +191,8 @@ export default function Home({ month, setMonth, openTx, onEdit, go }: {
                 {budget > 0 ? <div className={`v ${remain < 0 ? "over" : ""}`}>{moneyShort(remain)}</div> : <div className="v link">Définir</div>}
               </button>
               <button onClick={() => go("budgets")}>
-                <div className="l">{daysLeft ? `Par jour · ${daysLeft} j` : "Budget"}</div>
-                <div className="v">{budget > 0 ? (daysLeft ? moneyShort(Math.max(0, remain) / daysLeft) : moneyShort(budget)) : "—"}</div>
+                <div className="l">{daysLeft ? `Par jour sur ${daysLeft} j` : "Budget"}</div>
+                {budget > 0 ? <div className="v">{daysLeft ? moneyShort(Math.max(0, remain) / daysLeft) : moneyShort(budget)}</div> : <div className="v link">Définir</div>}
               </button>
               <button onClick={() => go("goals")}>
                 <div className="l">Mis de côté</div>
@@ -219,14 +228,27 @@ export default function Home({ month, setMonth, openTx, onEdit, go }: {
           </Bars>
         </SpendCard>
 
-        <Insight $tone={weather.main.tone} key={weather.main.key + month} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
-          <WIcon size={22} />
-          <div>
-            <div className="lbl">Météo du compte · {TONE_LABEL[weather.main.tone]}</div>
-            <Segs s={weather.main.text} />
-            {weather.extra && <div className="x">À surveiller : <Segs s={weather.extra.text} /></div>}
-          </div>
-        </Insight>
+        {wxPref !== "hidden" && (
+          <Insight $tone={weather.main.tone} key={weather.main.key + month} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
+            <WIcon size={22} />
+            <div className="body">
+              <button type="button" className="head" aria-expanded={wxOpen} onClick={() => setWxPref(wxOpen ? "folded" : "open")}
+                aria-label={wxOpen ? "Replier la météo du compte" : "Déplier la météo du compte"}>
+                <span className="lbl">Météo du compte : {TONE_LABEL[weather.main.tone]}</span>
+                <ChevronDown size={18} />
+              </button>
+              <AnimatePresence initial={false}>
+                {wxOpen && (
+                  <motion.div key="wx" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }} style={{ overflow: "hidden" }}>
+                    <div className="txt"><Segs s={weather.main.text} /></div>
+                    {weather.extra && <div className="x">À surveiller : <Segs s={weather.extra.text} /></div>}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          </Insight>
+        )}
 
         <SectionHead><h2>Wishlist</h2><LinkButton onClick={() => go("goals")}>{goals.length ? "Tout voir" : "Ajouter"}</LinkButton></SectionHead>
         {topGoals.length ? (
@@ -288,7 +310,7 @@ export function TxRow({ t, onClick }: { t: Tx; onClick: () => void }) {
       <CatIcon cat={c} />
       <div className="main">
         <div className="t">{t.note || c.name}</div>
-        <div className="s">{t.note ? `${c.name} · ` : ""}{shortDate(t.date)}</div>
+        <div className="s">{t.sim ? <b style={{ color: "var(--pb-accent)", fontWeight: 600 }}>Fictive, </b> : null}{t.note ? `${c.name}, ` : ""}{shortDate(t.date)}</div>
       </div>
       <div className={`amt ${inc ? "in" : ""}`}>{inc ? "+" : "−"}{money(t.amount)}</div>
     </Row>

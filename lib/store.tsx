@@ -35,7 +35,18 @@ interface Store {
   goals: Goal[]; goalsBlocked: boolean;
   saveGoal: (data: Omit<Goal, "id" | "deposits" | "createdAt">, id?: string) => void;
   deleteGoal: (id: string) => void; depositGoal: (id: string, cents: number) => void;
+  /* Simulation : brouillon local des budgets et de transactions fictives, jamais écrit dans Firestore. */
+  sim: Sim | null; realSettings: Settings; scenarios: Scenario[];
+  startSim: (from?: Scenario) => void; applySim: () => void; quitSim: () => void;
+  saveScenario: (name: string) => void; deleteScenario: (name: string) => void;
 }
+
+export interface Sim { name?: string; budgets: Record<string, number>; monthlyBudget: number; savingsGoal: number; txs: Tx[] }
+export type Scenario = Sim & { name: string; savedAt: number };
+const SIM_KEY = "pb-sim";
+const SCEN_KEY = "pb-scenarios";
+const readJSON = <T,>(k: string, fallback: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fallback; } catch { return fallback; } };
+const writeJSON = (k: string, v: any) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
 const Ctx = createContext<Store | null>(null);
 
@@ -55,7 +66,7 @@ function authMessage(e: any): string {
 }
 /** Données propres au compte gardées sur l’appareil, à effacer à la déconnexion. */
 function clearLocal() {
-  try { ["pb-draft-tx", "pb-draft-goal", "pb-nav"].forEach((k) => localStorage.removeItem(k)); } catch {}
+  try { ["pb-draft-tx", "pb-draft-goal", "pb-nav", SIM_KEY, SCEN_KEY].forEach((k) => localStorage.removeItem(k)); } catch {}
 }
 export const normCode = (c: string) => c.trim().toUpperCase().replace(/\s+/g, "");
 const isPasswordUser = (u: User) => u.providerData.some((p) => p.providerId === "password");
@@ -134,6 +145,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [goalsBlocked, setGoalsBlocked] = useState(false);
   const refs = useRef<{ db?: Firestore; appRef?: DocumentReference; txCol?: CollectionReference; goalCol?: CollectionReference }>({});
   const toastTimer = useRef<any>();
+  const [sim, setSimState] = useState<Sim | null>(null);
+  const [scenarios, setScenarios] = useState<Scenario[]>([]);
+  const simRef = useRef<Sim | null>(null); simRef.current = sim;
+  const setSim = useCallback((upd: Sim | null | ((s: Sim) => Sim)) => {
+    setSimState((cur) => {
+      const next = typeof upd === "function" ? (cur ? upd(cur) : cur) : upd;
+      writeJSON(SIM_KEY, next);
+      return next;
+    });
+  }, []);
+  // Une simulation en cours survit à un rechargement de la page.
+  useEffect(() => { setSimState(readJSON<Sim | null>(SIM_KEY, null)); setScenarios(readJSON<Scenario[]>(SCEN_KEY, [])); }, []);
   const budgetTimers = useRef<Record<string, any>>({});
 
   const notify = useCallback((msg: string) => {
@@ -286,6 +309,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   // Firestore met les écritures en file d’attente hors ligne : on n’attend pas le serveur.
   const saveTx = useCallback((data: Omit<Tx, "id">, id?: string) => {
+    if (simRef.current) {
+      if (id && !simRef.current.txs.some((t) => t.id === id)) { notify("En simulation, seules les transactions fictives se modifient."); return; }
+      const clean = { ...data, sim: true } as Omit<Tx, "id">;
+      setSim((s) => ({ ...s, txs: id ? s.txs.map((t) => (t.id === id ? { ...t, ...clean } : t)) : [{ ...clean, id: "s" + Date.now().toString(36), createdAt: Date.now() } as Tx, ...s.txs] }));
+      notify(id ? "Transaction fictive modifiée" : "Ajoutée à la simulation"); return;
+    }
     const { txCol } = refs.current;
     if (!txCol) { // mode démo : écriture locale
       setTxs((l) => id ? l.map((t) => (t.id === id ? { ...t, ...data } : t)) : [{ ...data, id: "d" + Date.now(), createdAt: Date.now() } as Tx, ...l]);
@@ -295,23 +324,38 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setDoc(ref, { ...data, createdAt: data.createdAt || Date.now(), ...(id ? { updatedAt: Date.now() } : {}) }).catch(fail);
     if (!id) setSuccess((n) => n + 1);
     notify(id ? "Modifications enregistrées" : data.type === "in" ? "Revenu ajouté, bien joué !" : "Dépense ajoutée");
-  }, [fail, notify]);
+  }, [fail, notify, setSim]);
 
   const deleteTx = useCallback((id: string) => {
+    if (simRef.current) {
+      if (!simRef.current.txs.some((t) => t.id === id)) { notify("En simulation, seules les transactions fictives se suppriment."); return; }
+      setSim((s) => ({ ...s, txs: s.txs.filter((t) => t.id !== id) })); notify("Retirée de la simulation"); return;
+    }
     const { txCol } = refs.current; if (!txCol) return;
     deleteDoc(doc(txCol, id)).catch(fail); notify("Transaction supprimée");
-  }, [fail, notify]);
+  }, [fail, notify, setSim]);
 
   const persist = useCallback((patch: Record<string, any>) => {
     const { appRef } = refs.current; if (appRef) updateDoc(appRef, patch).catch(fail);
   }, [fail]);
 
   const patchSettings = useCallback((patch: Partial<Settings>) => {
+    if (simRef.current) {
+      const { budgets, monthlyBudget, savingsGoal, ...rest } = patch;
+      if (budgets || monthlyBudget !== undefined || savingsGoal !== undefined)
+        setSim((s) => ({ ...s, ...(budgets ? { budgets } : {}), ...(monthlyBudget !== undefined ? { monthlyBudget } : {}), ...(savingsGoal !== undefined ? { savingsGoal } : {}) }));
+      patch = rest;
+      if (!Object.keys(patch).length) return;
+    }
     setSettings((s) => ({ ...s, ...patch })); persist(patch);
-  }, [persist]);
+  }, [persist, setSim]);
 
   const setBudget = useCallback((key: string, cents: number) => {
     cents = Math.max(0, Math.round(cents) || 0);
+    if (simRef.current) {
+      setSim((s) => key === "__global" ? { ...s, monthlyBudget: cents } : key === "__save" ? { ...s, savingsGoal: cents } : { ...s, budgets: { ...s.budgets, [key]: cents } });
+      return;
+    }
     setSettings((s) =>
       key === "__global" ? { ...s, monthlyBudget: cents } :
       key === "__save" ? { ...s, savingsGoal: cents } :
@@ -320,10 +364,41 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     budgetTimers.current[key] = setTimeout(() => {
       persist(key === "__global" ? { monthlyBudget: cents } : key === "__save" ? { savingsGoal: cents } : { [`budgets.${key}`]: cents });
     }, 600);
-  }, [persist]);
+  }, [persist, setSim]);
+
+  /* ---------- Simulation ---------- */
+  const startSim = useCallback((from?: Scenario) => {
+    setSim(from
+      ? { name: from.name, budgets: { ...from.budgets }, monthlyBudget: from.monthlyBudget, savingsGoal: from.savingsGoal, txs: [...from.txs] }
+      : { budgets: { ...(settings.budgets || {}) }, monthlyBudget: settings.monthlyBudget || 0, savingsGoal: settings.savingsGoal || 0, txs: [] });
+    notify(from ? `Scénario « ${from.name} » ouvert` : "Simulation ouverte : rien n’est enregistré");
+  }, [settings, setSim, notify]);
+
+  const quitSim = useCallback(() => { setSim(null); notify("Simulation fermée, rien n’a changé"); }, [setSim, notify]);
+
+  const applySim = useCallback(() => {
+    const s = simRef.current; if (!s) return;
+    const patch = { budgets: s.budgets, monthlyBudget: s.monthlyBudget, savingsGoal: s.savingsGoal };
+    setSim(null);
+    setSettings((cur) => ({ ...cur, ...patch })); persist(patch);
+    notify("Budgets appliqués à ton compte");
+  }, [setSim, persist, notify]);
+
+  const saveScenario = useCallback((name: string) => {
+    const s = simRef.current; name = name.trim().slice(0, 40); if (!s || !name) return;
+    const sc: Scenario = { ...s, name, savedAt: Date.now() };
+    setScenarios((l) => { const next = [sc, ...l.filter((x) => x.name !== name)].slice(0, 6); writeJSON(SCEN_KEY, next); return next; });
+    setSim((cur) => ({ ...cur, name }));
+    notify(`Scénario « ${name} » enregistré sur cet appareil`);
+  }, [setSim, notify]);
+
+  const deleteScenario = useCallback((name: string) => {
+    setScenarios((l) => { const next = l.filter((x) => x.name !== name); writeJSON(SCEN_KEY, next); return next; });
+  }, []);
 
   /* ---------- Objectifs ---------- */
   const saveGoal = useCallback((data: Omit<Goal, "id" | "deposits" | "createdAt">, id?: string) => {
+    if (simRef.current) { notify("Quitte la simulation pour modifier ta wishlist."); return; }
     const clean: any = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined && v !== ""));
     const { goalCol } = refs.current;
     if (!goalCol) { // mode démo
@@ -336,12 +411,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [goals, fail, notify]);
 
   const deleteGoal = useCallback((id: string) => {
+    if (simRef.current) { notify("Quitte la simulation pour modifier ta wishlist."); return; }
     const { goalCol } = refs.current;
     if (!goalCol) setGoals((l) => l.filter((g) => g.id !== id)); else deleteDoc(doc(goalCol, id)).catch(fail);
     notify("Retiré de ta wishlist");
   }, [fail, notify]);
 
   const depositGoal = useCallback((id: string, cents: number) => {
+    if (simRef.current) { notify("Quitte la simulation pour modifier ta wishlist."); return; }
     const g = goals.find((x) => x.id === id); if (!g || !cents) return;
     const saved = goalSaved(g);
     if (cents < 0) cents = -Math.min(saved, -cents);           // on ne retire pas plus que ce qui a été mis
@@ -482,12 +559,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   setCurrency(settings.profile?.currency);       // appliquée avant le rendu des écrans
 
+  // Pendant une simulation, les écrans voient les budgets du brouillon et les transactions fictives en plus des vraies.
+  const shownSettings = useMemo(() => sim ? { ...settings, budgets: sim.budgets, monthlyBudget: sim.monthlyBudget, savingsGoal: sim.savingsGoal } : settings, [sim, settings]);
+  const shownTxs = useMemo(() => sim && sim.txs.length ? [...sim.txs, ...txs] : txs, [sim, txs]);
+
   const value = useMemo<Store>(() => ({
-    status, user, settings, txs, toast, success, authError, signIn, logout, saveTx, deleteTx,
+    status, user, settings: shownSettings, txs: shownTxs, toast, success, authError, signIn, logout, saveTx, deleteTx,
     patchSettings, setBudget, notify, exportData, importFile, wipeAll, cats, catById,
     goals, goalsBlocked, saveGoal, deleteGoal, depositGoal,
     authBusy, setAuthError, signInEmail, signUpEmail, resetPassword, redeemCode, checkVerified, resendVerification, deleteAccount,
-  }), [authBusy, signInEmail, signUpEmail, resetPassword, redeemCode, checkVerified, resendVerification, deleteAccount, goals, goalsBlocked, saveGoal, deleteGoal, depositGoal, status, user, settings, txs, toast, success, authError, signIn, logout, saveTx, deleteTx,
+    sim, realSettings: settings, scenarios, startSim, applySim, quitSim, saveScenario, deleteScenario,
+  }), [sim, shownSettings, shownTxs, scenarios, startSim, applySim, quitSim, saveScenario, deleteScenario, authBusy, signInEmail, signUpEmail, resetPassword, redeemCode, checkVerified, resendVerification, deleteAccount, goals, goalsBlocked, saveGoal, deleteGoal, depositGoal, status, user, settings, txs, toast, success, authError, signIn, logout, saveTx, deleteTx,
     patchSettings, setBudget, notify, exportData, importFile, wipeAll, cats, catById]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

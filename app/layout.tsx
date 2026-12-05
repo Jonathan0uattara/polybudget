@@ -24,7 +24,7 @@ const defaultStyle = process.env.NEXT_PUBLIC_STYLE === "pixel" ? "pixel" : "";
 const themeScript = `(function(){var d=document.documentElement,s="${defaultStyle}";try{var t=localStorage.getItem("pb-theme");if(t)d.dataset.theme=t;var p=localStorage.getItem("pb-palette");if(p)d.dataset.palette=p;var x=localStorage.getItem("pb-style");if(x)s=x==="pixel"?"pixel":""}catch(e){}if(s)d.dataset.style=s})()`;
 
 const demo = process.env.NEXT_PUBLIC_DEMO === "1";
-// Protection contre l’intégration de l’app dans une autre page (clickjacking) — sauf l’aperçu de démo.
+// Protection contre l’intégration de l’app dans une autre page (clickjacking), sauf l’aperçu de démo.
 const frameGuard = demo ? "" : `if(window.top!==window.self){document.documentElement.style.display="none";try{window.top.location=window.location.href}catch(e){}}`;
 
 /* Politique de sécurité du contenu : le navigateur refuse tout script, connexion ou cadre
