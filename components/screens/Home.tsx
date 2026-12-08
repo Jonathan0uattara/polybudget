@@ -38,7 +38,7 @@ const MonthSwitch = styled.div`
   span{ min-width:132px; }
 `;
 const Tiles = styled.div`
-  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:20px auto 0; max-width:440px;
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:20px auto 0; max-width:340px;
   > button, > div{ background:var(--pb-glass); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
     border-radius:16px; padding:10px 8px; text-align:center; min-width:0; }
   .l{ font-size:12px; color:var(--pb-muted); font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -110,7 +110,6 @@ export default function Home({ month, setMonth, openTx, onEdit, go }: {
   month: string; setMonth: (m: string) => void; openTx: (type?: "in" | "out") => void; onEdit: (t: Tx) => void; go: (tab: string) => void;
 }) {
   const { user, settings, txs, catById, goals, sim } = useStore();
-  const isNow = month === ymOf(new Date());
   const isFuture = month > ymOf(new Date());
   const maxMonth = shiftYM(ymOf(new Date()), 12);
   const list = useMemo(() => txs.filter((t) => (t.date || "").startsWith(month)), [txs, month]);
@@ -154,9 +153,6 @@ export default function Home({ month, setMonth, openTx, onEdit, go }: {
   const aside = sim?.blank ? 0 : asideOf(goals, month);     // versé sur les objectifs ce mois-ci (ignoré en simulation à zéro)
   const available = t.bal - aside;                           // ce qu’il reste réellement de disponible
   const budget = settings.monthlyBudget;
-  const now = new Date();
-  const dim = (() => { const [yy, mm] = month.split("-").map(Number); return new Date(yy, mm, 0).getDate(); })();
-  const daysLeft = isNow ? dim - now.getDate() + 1 : isFuture ? dim : 0;
   const remain = budget - t.out;
   const topGoals = [...goals].filter((g) => goalLeft(g) > 0).slice(0, 4);
   const first = (settings.profile?.firstName || settings.name || user?.displayName || "").trim().split(" ")[0];
@@ -197,10 +193,6 @@ export default function Home({ month, setMonth, openTx, onEdit, go }: {
                   <div className="v link">Définir</div>
                 </button>
               )}
-              <button onClick={() => go("budgets")}>
-                <div className="l">{daysLeft ? `Par jour sur ${daysLeft} j` : "Budget"}</div>
-                {budget > 0 ? <div className="v">{daysLeft ? moneyShort(Math.max(0, remain) / daysLeft) : moneyShort(budget)}</div> : <div className="v link">Définir</div>}
-              </button>
               <button onClick={() => go("goals")}>
                 <div className="l">Mis de côté</div>
                 <div className="v">{moneyShort(aside)}</div>
