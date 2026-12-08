@@ -14,6 +14,8 @@ import TxSheet, { SheetState } from "./TxSheet";
 import { Success, Toast, handleBack } from "./overlays";
 import { DRAFT_TX, NAV_KEY, loadDraft, saveDraft } from "@/lib/persist";
 
+import PullRefresh from "@/components/PullRefresh";
+
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
 export default function App() {
@@ -179,6 +181,7 @@ function Shell() {
 
   return (
     <Layout $sim={!!sim}>
+      <PullRefresh />
       <Side aria-label="Navigation" className="no-print">
         <div className="brand"><div className="logo">{[7, 11, 18].map((h, i) => <i key={i} style={{ height: h }} />)}</div>PolyBudget</div>
         {TABS.map(({ id, label, icon: I }) => (
