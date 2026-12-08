@@ -181,15 +181,22 @@ export default function Home({ month, setMonth, openTx, onEdit, go }: {
           <BalanceZone>
             <MonthSwitch>
               <button onClick={() => setMonth(shiftYM(month, -1))} aria-label="Mois précédent"><ChevronLeft size={18} /></button>
-              <span>{isFuture ? `Prévision pour ${ymMonth(month)}` : `Disponible en ${ymMonth(month)}`}</span>
+              <span>{isFuture ? `Prévision pour ${ymMonth(month)}` : budget > 0 ? `Reste à dépenser en ${ymMonth(month)}` : `Disponible en ${ymMonth(month)}`}</span>
               <button onClick={() => setMonth(shiftYM(month, 1))} disabled={month >= maxMonth} aria-label="Mois suivant"><ChevronRight size={18} /></button>
             </MonthSwitch>
-            <div style={{ marginTop: 10 }}><AnimatedAmount cents={available} size={58} /></div>
+            <div style={{ marginTop: 10 }}><AnimatedAmount cents={budget > 0 ? remain : available} size={58} /></div>
             <Tiles>
-              <button onClick={() => go("budgets")}>
-                <div className="l">Reste du budget</div>
-                {budget > 0 ? <div className={`v ${remain < 0 ? "over" : ""}`}>{moneyShort(remain)}</div> : <div className="v link">Définir</div>}
-              </button>
+              {budget > 0 ? (
+                <button onClick={() => go("history")}>
+                  <div className="l">Dépensé</div>
+                  <div className="v">{moneyShort(t.out)}</div>
+                </button>
+              ) : (
+                <button onClick={() => go("budgets")}>
+                  <div className="l">Reste du budget</div>
+                  <div className="v link">Définir</div>
+                </button>
+              )}
               <button onClick={() => go("budgets")}>
                 <div className="l">{daysLeft ? `Par jour sur ${daysLeft} j` : "Budget"}</div>
                 {budget > 0 ? <div className="v">{daysLeft ? moneyShort(Math.max(0, remain) / daysLeft) : moneyShort(budget)}</div> : <div className="v link">Définir</div>}
